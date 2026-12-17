@@ -1,0 +1,42 @@
+# --- ОС / системный мусор ---
+.DS_Store
+Thumbs.db
+desktop.ini
+ehthumbs.db
+$RECYCLE.BIN/
+
+# --- Логи и временные файлы ---
+*.log
+logs/
+tmp/
+temp/
+*.tmp
+*.bak
+
+# --- Зависимости и сборка (если появятся в репозитории) ---
+node_modules/
+dist/
+build/
+out/
+.cache/
+coverage/
+
+# --- Артефакты сборки релизов ---
+release/
+_stage/
+*.zip
+*.7z
+*.rar
+
+# --- Редакторы / IDE ---
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# --- Секреты (никогда не коммитить) ---
+.env
+.env.*
+*.pem
+*.key
+credentials.json
