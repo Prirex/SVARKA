@@ -1,0 +1,1449 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>СВАРЩИК — симулятор суровой (но уютной) работы</title>
+<!-- Стили: базовые + по экранам -->
+<style>
+/* ВСТРОЕННАЯ копия css/*.css — резерв для песочниц/превью, где внешние файлы не грузятся.
+   При правке css/*.css обнови этот блок: в обычном браузере приоритет у внешних <link> ниже. */
+/* ===== base.css ===== */
+/* ============================================================
+   БАЗОВЫЕ СТИЛИ (Cozy Casual Flat Cartoon)
+   Палитра, типографика, кнопки, карточки, тосты, модалка.
+   ============================================================ */
+:root{
+  --bg:#F8FAFC;
+  --line:#E2E8F0;
+  --warm:#FEF3C7;
+  --ink:#334155;
+  --accent:#F59E0B;
+  --accent-dark:#D97706;
+  --good:#34D399;
+  --bad:#F87171;
+  --card:#FFFFFF;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;}
+body{
+  font-family:"Segoe UI","Nunito","Comfortaa",Verdana,Arial,sans-serif;
+  background:var(--bg);
+  color:var(--ink);
+  overflow:hidden;
+  user-select:none;
+}
+/* Стилизованный курсор «сварочный держак»: электрод с искрой на конце.
+   SVG — чёткий в Chromium, PNG — резерв для Firefox. Хотспот — кончик искры (5 5).
+   Генератор PNG: tools/make-cursor.py */
+body{cursor:url("../assets/cursor-torch.svg") 5 5, url("../assets/cursor-torch.png") 5 5, auto;}
+/* Ссылки и кнопки наследуют курсор — иначе UA-стили вернут стрелку/руку */
+a{cursor:inherit;}
+/* В текстовых полях — обычная каретка */
+input,textarea{cursor:text;}
+
+.screen{
+  position:absolute;inset:0;
+  display:none;
+  flex-direction:column;
+  align-items:center;
+  overflow-y:auto;
+  padding:24px;
+}
+.screen.active{display:flex;}
+
+/* Кнопки с пружинистым нажатием */
+.btn{
+  font-family:inherit;
+  font-size:18px;font-weight:700;
+  color:#fff;
+  background:linear-gradient(180deg,#FBBF24,#F59E0B);
+  border:3px solid var(--ink);
+  border-radius:20px;
+  padding:14px 30px;
+  cursor:inherit;
+  box-shadow:0 6px 0 rgba(51,65,85,.35), 0 10px 18px rgba(51,65,85,.15);
+  transition:transform .18s cubic-bezier(.34,1.56,.64,1), box-shadow .18s ease;
+}
+.btn:hover{transform:translateY(-3px) scale(1.04);box-shadow:0 9px 0 rgba(51,65,85,.35), 0 16px 28px rgba(51,65,85,.22);}
+.btn:active{transform:translateY(3px) scale(.94);box-shadow:0 2px 0 rgba(51,65,85,.35);}
+.btn.secondary{background:linear-gradient(180deg,#FFFFFF,#E2E8F0);color:var(--ink);}
+.btn.secondary:hover{background:linear-gradient(180deg,#FFFDF5,#FDE68A);}
+.btn.danger{background:linear-gradient(180deg,#FCA5A5,#F87171);}
+.btn.small{font-size:14px;padding:8px 16px;border-radius:14px;box-shadow:0 4px 0 rgba(51,65,85,.3);}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none;}
+
+.card{
+  background:var(--card);
+  border:3px solid var(--line);
+  border-radius:20px;
+  box-shadow:0 10px 24px rgba(51,65,85,.10);
+}
+
+/* Плашка-бейдж под заголовком */
+.badge-fix{
+  display:inline-block;
+  background:#FDE047;
+  color:var(--ink);
+  border:3px solid var(--ink);
+  border-radius:12px;
+  padding:2px 14px;
+  font-weight:900;
+  transform:rotate(-2deg);
+  box-shadow:3px 3px 0 rgba(51,65,85,.35);
+  font-size:15px;
+}
+
+/* Шапка экрана и чип баланса */
+.screen-header{width:100%;max-width:980px;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;flex-wrap:wrap;}
+.screen-title{font-size:30px;font-weight:900;}
+.balance-chip{
+  position:absolute;top:18px;right:18px;z-index:3;
+  background:var(--warm);
+  border:3px solid var(--ink);
+  border-radius:20px;
+  padding:10px 18px;
+  font-weight:900;font-size:19px;
+  box-shadow:0 6px 0 rgba(51,65,85,.3);
+  display:flex;align-items:center;gap:8px;
+}
+
+/* Тост-уведомление */
+#toast{
+  position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(80px);
+  background:var(--ink);color:#FEF3C7;font-weight:800;
+  border-radius:16px;padding:12px 22px;z-index:70;opacity:0;
+  transition:transform .3s cubic-bezier(.34,1.56,.64,1), opacity .3s;
+  pointer-events:none;font-size:15px;border:3px solid #0f172a;max-width:90vw;text-align:center;
+}
+#toast.show{transform:translateX(-50%) translateY(0);opacity:1;}
+
+/* Модалка подтверждения */
+#confirm-modal{position:fixed;inset:0;z-index:60;background:rgba(51,65,85,.55);display:none;align-items:center;justify-content:center;padding:20px;}
+#confirm-modal.active{display:flex;}
+.confirm-box{background:#fff;border:4px solid var(--ink);border-radius:24px;padding:26px;max-width:420px;text-align:center;box-shadow:0 14px 0 rgba(51,65,85,.35);animation:popin .25s cubic-bezier(.34,1.56,.64,1);}
+.confirm-box p{font-size:16px;line-height:1.5;margin-bottom:18px;font-weight:600;}
+.confirm-buttons{display:flex;gap:12px;justify-content:center;}
+@keyframes popin{from{transform:translateY(40px) scale(.9);opacity:0;}to{transform:none;opacity:1;}}
+
+@media (max-width:640px){
+  .dialogue-box{flex-direction:column;align-items:center;}
+  .mihalych-portrait{width:120px;}
+  h1.game-title{-webkit-text-stroke:2px var(--ink);}
+}
+/* ===== menu.css ===== */
+/* ============================================================
+   ЭКРАН 1: ГЛАВНОЕ МЕНЮ
+   Вечерний пейзаж, заголовок, кнопки, анимации сцены.
+   ============================================================ */
+#screen-menu{padding:0;justify-content:center;}
+#menu-bg{position:absolute;inset:0;width:100%;height:100%;z-index:0;}
+.menu-content{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px;text-align:center;}
+.title-wrap{display:flex;align-items:center;gap:18px;position:relative;z-index:0;}
+/* Мягкая подложка под заголовком: кран и небо не просвечивают сквозь буквы */
+.title-wrap::before{
+  content:"";position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);
+  width:135%;height:220%;z-index:-1;pointer-events:none;
+  background:radial-gradient(ellipse at center, rgba(24,20,56,.5) 0%, rgba(24,20,56,.28) 46%, transparent 72%);
+}
+h1.game-title{
+  font-size:clamp(52px,9vw,96px);
+  font-weight:900;
+  letter-spacing:.06em;
+  color:#FDE68A;
+  -webkit-text-stroke:3px var(--ink);
+  text-shadow:0 8px 0 rgba(51,65,85,.45), 0 14px 26px rgba(0,0,0,.30);
+}
+.subtitle{font-size:17px;color:#7C2D12;text-shadow:0 1px 0 rgba(255,255,255,.6);display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;font-weight:700;background:rgba(255,255,255,.55);border-radius:16px;padding:6px 16px;box-shadow:0 4px 10px rgba(51,65,85,.12);}
+.subtitle s{opacity:.85;}
+.menu-buttons{display:flex;flex-direction:column;gap:14px;margin-top:10px;width:min(360px,88vw);}
+.menu-buttons .btn{width:100%;}
+
+/* Искры у маски в заголовке */
+.spark{position:absolute;width:6px;height:6px;border-radius:50%;background:#FDE047;box-shadow:0 0 8px 2px #FBBF24;animation:sparkfly 1.4s infinite linear;}
+@keyframes sparkfly{
+  0%{transform:translate(0,0) scale(1);opacity:1;}
+  100%{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0;}
+}
+/* Дым из труб */
+.smoke-puff{transform-box:fill-box;transform-origin:center;animation:puff 5s infinite ease-out;}
+@keyframes puff{
+  0%{transform:translateY(0) scale(.35);opacity:.65;}
+  80%{opacity:.25;}
+  100%{transform:translateY(-90px) scale(1.7);opacity:0;}
+}
+/* Клубы дыма из труб: появляются у среза трубы, растут, сносятся ветром (--wx) и тают.
+   Мягкость даёт фильтр fMenuSmoke в SVG — кружков не видно, плюм сливается */
+.smoke-plume{transform-box:fill-box;transform-origin:center;animation:plume 5.2s infinite ease-out;}
+@keyframes plume{
+  0%{transform:translate(0,0) scale(.35);opacity:0;}
+  8%{opacity:.8;}
+  40%{opacity:.6;}
+  75%{opacity:.3;}
+  100%{transform:translate(var(--wx,26px),-118px) scale(2.4);opacity:0;}
+}
+.crane-light{animation:blink 2.2s infinite;}
+@keyframes blink{0%,60%{opacity:1;}70%,100%{opacity:.15;}}
+.star{animation:twinkle 3s infinite ease-in-out;}
+@keyframes twinkle{0%,100%{opacity:.25;}50%{opacity:1;}}
+/* Сварочная дуга: неровные вспышки-пиканья с паузами */
+.arc-burst{animation:arcFlash 3.6s infinite;}
+@keyframes arcFlash{
+  0%{opacity:0}
+  3%{opacity:.95} 6%{opacity:.25} 9%{opacity:1} 12%{opacity:.4}
+  15%{opacity:.95} 18%{opacity:0}
+  28%{opacity:0}
+  31%{opacity:.9} 34%{opacity:.3} 37%{opacity:1} 41%{opacity:.2} 45%{opacity:.9} 50%{opacity:0}
+  100%{opacity:0}
+}
+.arc-ground{animation:arcGround 3.6s infinite;}
+@keyframes arcGround{
+  0%{opacity:0}
+  3%{opacity:.4} 6%{opacity:.1} 9%{opacity:.45} 12%{opacity:.15}
+  15%{opacity:.4} 18%{opacity:0}
+  28%{opacity:0}
+  31%{opacity:.35} 34%{opacity:.1} 37%{opacity:.45} 41%{opacity:.08} 45%{opacity:.4} 50%{opacity:0}
+  100%{opacity:0}
+}
+.wspark{transform-box:fill-box;transform-origin:center;animation:wsparkfly .9s infinite linear;}
+@keyframes wsparkfly{
+  0%{transform:translate(0,0) scale(1);opacity:1;}
+  100%{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0;}
+}
+/* Плазменный столб дуги: частое неровное мерцание (два слоя в противофазе) */
+.arc-plasma{transform-box:fill-box;transform-origin:center;animation:plasmaFlick .16s infinite steps(2,end);}
+.arc-plasma-2{animation-duration:.11s;animation-direction:reverse;}
+@keyframes plasmaFlick{
+  0%{opacity:.95;transform:translate(0,0);}
+  50%{opacity:.5;transform:translate(.7px,-.5px);}
+  100%{opacity:.85;transform:translate(-.6px,.4px);}
+}
+
+/* Футер меню: кнопка поддержки (Boosty) и кредит разработки (GitHub).
+   Стоит в общей колонке под подписью завода — сварщик сдвинут вправо,
+   чтобы центр нижнего края сцены был свободен. */
+.menu-footer{
+  position:relative;z-index:2;margin-top:2px;
+  display:flex;flex-direction:column;align-items:center;gap:7px;
+}
+.btn-support{
+  display:inline-flex;align-items:center;gap:8px;padding:9px 22px;border-radius:999px;
+  font-size:14px;font-weight:800;color:#fff;text-decoration:none;letter-spacing:.02em;
+  background:linear-gradient(135deg,#7C3AED 0%,#DB2777 100%);
+  box-shadow:0 6px 18px rgba(124,58,237,.45), inset 0 1px 0 rgba(255,255,255,.35);
+  transition:transform .18s cubic-bezier(.34,1.56,.64,1), box-shadow .18s ease;
+}
+.btn-support:hover{transform:translateY(-2px) scale(1.04);box-shadow:0 10px 24px rgba(219,39,119,.5), inset 0 1px 0 rgba(255,255,255,.35);}
+.btn-support:active{transform:translateY(0) scale(.98);}
+.dev-credit{
+  display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;
+  color:rgba(253,230,138,.72);text-decoration:none;letter-spacing:.05em;
+  text-shadow:0 1px 2px rgba(0,0,0,.6);transition:color .15s ease;
+}
+.dev-credit:hover{color:#FDE68A;text-decoration:underline;}
+.dev-credit svg{width:14px;height:14px;fill:currentColor;}
+
+/* Заблокированная кнопка меню («Кооператив» — скоро):
+   приглушена, без лифта при наведении, но кликабельна — отвечает тостом.
+   position:relative — чтобы значок «скоро» можно было прижать к правому краю,
+   а надпись осталась строго по центру кнопки */
+.btn-locked{opacity:.62;filter:saturate(.5);cursor:not-allowed;position:relative;}
+.btn-locked:hover{transform:none;}
+.btn-locked:active{transform:none;box-shadow:0 6px 0 rgba(51,65,85,.35);}
+/* Жёлтый значок «скоро»: прижат к правому краю, текст не съезжает */
+.soon-chip{
+  position:absolute;right:12px;top:50%;
+  background:#FDE047;color:var(--ink);border:2px solid var(--ink);border-radius:999px;
+  font-size:11px;font-weight:900;padding:2px 10px;letter-spacing:.04em;
+  transform:translateY(-50%) rotate(-3deg);box-shadow:2px 2px 0 rgba(51,65,85,.3);
+}
+/* На узких экранах значок возвращается в поток: кнопка центрирует пару «текст+значок» */
+@media (max-width:420px){
+  .btn-locked{display:flex;align-items:center;justify-content:center;gap:8px;}
+  .soon-chip{position:static;transform:rotate(-3deg);}
+}
+/* ===== banners.css ===== */
+/* ============================================================
+   DLC-БАННЕРЫ — небольшая карусель в левом верхнем углу меню.
+   Данные — в папке banners/ (по файлу на DLC), движок —
+   js/screens/banners.js. Меняется всё там, здесь только вид.
+   ============================================================ */
+#dlc-banners{
+  position:absolute;top:18px;left:18px;z-index:3;
+  display:flex;flex-direction:column;align-items:flex-start;gap:6px;
+  max-width:min(300px,62vw);
+}
+.dlc-card{
+  background:var(--warm);
+  border:3px solid var(--ink);
+  border-radius:16px;
+  padding:9px 14px 10px;
+  box-shadow:0 5px 0 rgba(51,65,85,.3), 0 8px 16px rgba(0,0,0,.22);
+  cursor:inherit;text-align:left;
+  transition:opacity .26s ease, transform .26s cubic-bezier(.34,1.56,.64,1);
+}
+.dlc-card:hover{transform:translateY(-2px) rotate(-.6deg);}
+/* Состояние «уезжает» при смене баннера (вешает js/screens/banners.js) */
+.dlc-card.dlc-out{opacity:0;transform:translateX(-22px) scale(.96);}
+
+.dlc-head{display:flex;align-items:center;gap:8px;}
+.dlc-chip{
+  background:linear-gradient(180deg,#FBBF24,#F59E0B);
+  color:#fff;border:2px solid var(--ink);border-radius:8px;
+  font-size:10.5px;font-weight:900;letter-spacing:.08em;
+  padding:2px 7px;box-shadow:0 2px 0 rgba(51,65,85,.35);
+  text-shadow:0 1px 0 rgba(51,65,85,.4);
+}
+.dlc-name{font-size:15.5px;font-weight:900;color:var(--ink);text-transform:uppercase;letter-spacing:.02em;}
+.dlc-tagline{font-size:13px;font-style:italic;font-weight:700;color:#7C2D12;margin-top:2px;}
+
+/* Плашка-уведомление («скоро выйдет»): жёлтый значок с лёгкой пульсацией */
+.dlc-note{
+  display:inline-block;margin-top:6px;
+  background:#FDE047;border:2px solid var(--ink);border-radius:999px;
+  font-size:10.5px;font-weight:900;color:var(--ink);
+  padding:2px 10px;transform:rotate(-2deg);
+  box-shadow:2px 2px 0 rgba(51,65,85,.3);
+  animation:dlcNotePulse 2.4s ease-in-out infinite;
+}
+@keyframes dlcNotePulse{
+  0%,100%{transform:rotate(-2deg) scale(1);}
+  50%{transform:rotate(-2deg) scale(1.07);}
+}
+
+/* Точки-индикаторы карусели */
+.dlc-dots{display:flex;gap:5px;padding-left:6px;}
+.dlc-dots i{
+  width:7px;height:7px;border-radius:50%;cursor:inherit;
+  background:rgba(253,230,138,.4);border:1.5px solid rgba(51,65,85,.55);
+  transition:width .2s ease, background .2s ease;
+}
+.dlc-dots i.on{width:16px;border-radius:5px;background:#FDE047;border-color:var(--ink);}
+
+@media (prefers-reduced-motion: reduce){
+  .dlc-card{transition:none;}
+  .dlc-note{animation:none;}
+}
+/* ===== shop.css ===== */
+/* ============================================================
+   ЭКРАН 2: МАГАЗИН «СпецОснастка»
+   Вкладки категорий и карточки товаров.
+   ============================================================ */
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;max-width:980px;width:100%;}
+.tab{
+  font-family:inherit;font-size:15px;font-weight:800;
+  background:#fff;border:3px solid var(--line);border-radius:16px;
+  padding:9px 18px;cursor:inherit;color:var(--ink);
+  transition:transform .15s cubic-bezier(.34,1.56,.64,1), background .15s;
+}
+.tab:hover{transform:translateY(-2px);}
+.tab.active{background:var(--warm);border-color:var(--ink);}
+.shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;width:100%;max-width:980px;padding-bottom:30px;}
+.item-card{padding:18px;display:flex;flex-direction:column;gap:10px;position:relative;transition:transform .2s cubic-bezier(.34,1.56,.64,1);}
+.item-card:hover{transform:translateY(-4px);}
+.item-card.equipped{border-color:var(--good);box-shadow:0 0 0 3px rgba(52,211,153,.25),0 10px 24px rgba(51,65,85,.10);}
+.item-icon{width:74px;height:74px;align-self:center;}
+.item-name{font-size:19px;font-weight:900;text-align:center;}
+.item-desc{font-size:13.5px;line-height:1.45;color:#64748B;font-style:italic;text-align:center;min-height:56px;}
+.item-stats{background:var(--bg);border-radius:14px;padding:8px 12px;font-size:13px;display:flex;flex-direction:column;gap:4px;}
+.item-stats b{color:var(--ink);}
+.item-price{font-weight:900;font-size:17px;text-align:center;}
+.owned-tag{position:absolute;top:10px;left:10px;background:var(--good);color:#fff;border-radius:10px;padding:2px 10px;font-size:11px;font-weight:800;border:2px solid var(--ink);}
+/* ===== missions.css ===== */
+/* ============================================================
+   ЭКРАН 3: ВЫБОР ЗАДАНИЯ + ДИАЛОГОВЫЙ ОВЕРЛЕЙ МИХАЛЫЧА
+   ============================================================ */
+.mission-list{display:flex;flex-direction:column;gap:16px;width:100%;max-width:760px;padding-bottom:30px;}
+.mission-card{padding:20px;display:flex;gap:18px;align-items:center;transition:transform .2s cubic-bezier(.34,1.56,.64,1);}
+.mission-card:hover{transform:translateY(-3px);}
+.mission-info{flex:1;min-width:0;}
+.mission-name{font-size:20px;font-weight:900;margin-bottom:4px;}
+.mission-meta{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0;}
+.meta-chip{background:var(--warm);border:2px solid var(--line);border-radius:12px;padding:3px 12px;font-size:13px;font-weight:700;}
+.mission-desc{font-size:14px;color:#64748B;font-style:italic;line-height:1.45;}
+.mission-done{opacity:.55;}
+.mission-icon{flex-shrink:0;display:flex;align-items:center;justify-content:center;width:64px;height:64px;background:var(--bg);border:2px solid var(--line);border-radius:16px;}
+.meta-best{background:#DCFCE7;border-color:#86EFAC;color:#166534;}
+
+/* Низ списка: Михалыч у верстака + прогресс */
+.missions-foot{display:flex;gap:16px;align-items:center;padding:14px 18px;width:100%;}
+.foot-scene{flex-shrink:0;}
+.foot-text{font-size:14px;line-height:1.5;color:#475569;}
+.foot-progress{margin-top:4px;font-weight:800;font-size:13px;color:var(--accent-dark);}
+
+/* ---- Диалоговый оверлей ---- */
+#dialogue-overlay{
+  position:fixed;inset:0;z-index:50;
+  background:rgba(51,65,85,.55);
+  display:none;align-items:flex-end;justify-content:center;
+  padding:24px;
+}
+#dialogue-overlay.active{display:flex;}
+.dialogue-box{
+  width:100%;max-width:860px;
+  background:var(--card);
+  border:4px solid var(--ink);
+  border-radius:24px;
+  box-shadow:0 16px 0 rgba(51,65,85,.35);
+  padding:20px;
+  display:flex;gap:18px;align-items:flex-end;
+  animation:popin .3s cubic-bezier(.34,1.56,.64,1);
+}
+.mihalych-portrait{width:150px;min-width:120px;flex-shrink:0;}
+.dialogue-right{flex:1;display:flex;flex-direction:column;gap:12px;}
+.speaker-name{font-weight:900;font-size:17px;color:var(--accent-dark);}
+.dialogue-text{
+  min-height:96px;font-size:16.5px;line-height:1.55;
+  background:var(--bg);border-radius:16px;padding:14px 16px;
+  border:2px dashed var(--line);
+}
+.dialogue-text .caret{display:inline-block;width:9px;height:18px;background:var(--accent);vertical-align:-3px;animation:blinkc .7s infinite;}
+@keyframes blinkc{50%{opacity:0;}}
+.dialogue-buttons{display:flex;gap:10px;justify-content:flex-end;}
+/* ===== game.css ===== */
+/* ============================================================
+   ЭКРАН 4: ВЕРСТАК ПОДГОТОВКИ + ЭКРАН 5: СВАРОЧНЫЙ СТОЛ
+   ============================================================ */
+/* ---- Верстак ---- */
+.prep-wrap{width:100%;max-width:980px;display:flex;flex-direction:column;gap:12px;padding-bottom:18px;}
+.prep-section{padding:12px 16px;}
+.prep-section h3{font-size:16px;font-weight:900;margin-bottom:7px;display:flex;align-items:center;gap:8px;}
+.prep-options{display:flex;gap:10px;flex-wrap:wrap;}
+.prep-opt{
+  font-family:inherit;cursor:inherit;
+  border:3px solid var(--line);border-radius:16px;background:#fff;
+  padding:8px 12px;font-size:14px;font-weight:700;color:var(--ink);
+  display:flex;align-items:center;gap:8px;
+  transition:transform .15s cubic-bezier(.34,1.56,.64,1), border-color .15s, background .15s;
+}
+.prep-opt:hover{transform:translateY(-2px);}
+.prep-opt.selected{border-color:var(--accent-dark);background:var(--warm);box-shadow:0 0 0 3px rgba(245,158,11,.25);}
+/* Выбранный расходник не того диаметра — красное предупреждение прямо на чипе */
+.prep-opt.mismatch{border-color:#F87171;background:#FEF2F2;box-shadow:0 0 0 3px rgba(248,113,113,.3);}
+.prep-warn{margin-top:8px;background:#FEE2E2;border:2px solid #F87171;border-radius:12px;padding:6px 12px;font-size:13px;font-weight:700;color:#7F1D1D;}
+/* Компактный ряд для категорий без альтернатив */
+.prep-compact h3{margin-bottom:6px;}
+.compact-note{font-size:12px;font-weight:700;color:#94A3B8;}
+.prep-hint{font-size:13px;color:#64748B;font-style:italic;margin-top:8px;}
+.mission-banner{background:var(--warm);border:3px solid var(--ink);border-radius:20px;padding:10px 16px;font-weight:800;box-shadow:0 6px 0 rgba(51,65,85,.25);}
+
+/* ============================================================
+   ЭКРАН 5: СВАРОЧНЫЙ СТОЛ — симулятор на Canvas
+   ============================================================ */
+#screen-table{padding:16px;gap:14px;}
+
+/* ---- Верхняя панель ---- */
+.weld-topbar{
+  width:100%;max-width:1280px;
+  display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+  background:var(--card);border:3px solid var(--line);border-radius:20px;
+  padding:12px 18px;box-shadow:0 8px 20px rgba(51,65,85,.10);
+}
+.weld-mission-info{flex:1;min-width:240px;}
+.weld-mission-title{font-size:19px;font-weight:900;}
+.weld-mission-sub{font-size:13.5px;color:#64748B;font-weight:700;margin-top:2px;}
+.weld-gear-chips{display:flex;gap:8px;flex-wrap:wrap;}
+.gear-chip{
+  background:var(--warm);border:2px solid var(--ink);border-radius:12px;
+  padding:4px 10px;font-size:12.5px;font-weight:800;white-space:nowrap;
+}
+
+/* ---- Общая раскладка: пульт | стол (наставник — полосой под холстом) ---- */
+.weld-layout{
+  width:100%;max-width:1600px;
+  display:grid;grid-template-columns:250px minmax(0,1fr);
+  gap:14px;align-items:start;padding-bottom:24px;
+}
+
+/* Наставник — горизонтальная полоса во всю ширину под рабочей зоной.
+   Селекторы с .weld-layout — чтобы победить .weld-panel (column) по специфичности. */
+.weld-layout .weld-mentor{
+  grid-column:1 / -1;
+  flex-direction:row;align-items:center;text-align:left;gap:16px;padding:12px 18px;
+}
+.weld-layout .weld-mentor h3{display:none;}
+.weld-layout .weld-mentor .mentor-face{width:74px;height:74px;flex-shrink:0;}
+.weld-layout .weld-mentor .mentor-bubble{min-height:0;flex:1;}
+.weld-layout .weld-mentor .mentor-mood{flex-shrink:0;}
+
+/* ---- Панель управления ---- */
+.weld-panel{padding:16px;display:flex;flex-direction:column;gap:12px;}
+.weld-panel h3{font-size:16px;font-weight:900;}
+/* Аппарат РЕЗАНТА 2000 внутри «Пульта сварщика» */
+.wp-machine{border-radius:14px;overflow:hidden;border:2px solid var(--line);background:#E8EDF5;line-height:0;}
+.wp-machine canvas{width:100%;height:auto;display:block;cursor:inherit;}
+.wp-group{display:flex;flex-direction:column;gap:4px;}
+.wp-label{font-size:13.5px;font-weight:700;}
+.wp-label b{color:var(--accent-dark);font-size:15px;}
+.wp-scale{display:flex;justify-content:space-between;font-size:11px;color:#94A3B8;font-weight:700;margin-top:-2px;}
+.wp-knob-hint{font-size:12px;line-height:1.45;color:#64748B;background:#F8FAFC;border:2px dashed var(--line);border-radius:12px;padding:8px 10px;}
+
+input[type="range"].wp-slider,
+.weld-panel input[type="range"]{
+  -webkit-appearance:none;appearance:none;width:100%;height:10px;
+  background:linear-gradient(90deg,#FBBF24,#F87171);
+  border:2px solid var(--ink);border-radius:8px;outline:none;cursor:inherit;
+}
+.weld-panel input[type="range"]::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;width:22px;height:22px;border-radius:50%;
+  background:#fff;border:3px solid var(--ink);box-shadow:0 2px 0 rgba(51,65,85,.4);cursor:inherit;
+}
+.weld-panel input[type="range"]::-moz-range-thumb{
+  width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--ink);cursor:inherit;
+}
+
+.wp-hint{font-size:12.5px;color:#64748B;font-style:italic;background:#F8FAFC;border:2px dashed var(--line);border-radius:12px;padding:8px 10px;}
+
+.wp-electrode{background:#F8FAFC;border:2px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;}
+.wp-el-row{display:flex;justify-content:space-between;font-size:13.5px;font-weight:700;}
+.wp-el-row b{font-weight:900;}
+.el-stuck{color:#DC2626;animation:elBlink .5s infinite;}
+.el-burned{color:#B91C1C;}
+@keyframes elBlink{0%,100%{opacity:1;}50%{opacity:.35;}}
+.wp-heatbar{height:8px;background:#E2E8F0;border-radius:6px;overflow:hidden;border:1px solid var(--line);}
+.wp-heatfill{height:100%;width:100%;background:linear-gradient(90deg,#34D399,#FBBF24,#EF4444);border-radius:6px;transition:width .2s;}
+
+.wp-tools{display:flex;flex-direction:column;gap:8px;}
+.tool-btn{text-align:left;}
+.tool-btn.selected{border-color:var(--accent-dark);background:var(--warm);box-shadow:0 0 0 3px rgba(245,158,11,.25);}
+
+/* ---- Стенд Михалыча: инструменты висят на гвоздиках ---- */
+.rack-title{font-size:11px;font-weight:700;color:#334155;}
+.rack-board{display:flex;gap:8px;justify-content:center;background:linear-gradient(#8B5A2B,#6E451E);border:2px solid #3F2A12;border-radius:8px;padding:6px 6px 4px;box-shadow:inset 0 2px 6px rgba(0,0,0,.35);}
+.rack-slot{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:inherit;background:rgba(15,23,42,.22);border-radius:6px;padding:4px 2px 3px;transition:background .15s;}
+.rack-slot:hover{background:rgba(15,23,42,.38);}
+.rack-tool{width:54px;height:96px;transform-origin:50% 8%;filter:drop-shadow(0 3px 3px rgba(0,0,0,.45));transition:transform .18s ease;}
+.rack-slot:hover .rack-tool{animation:rackSway 1.1s ease-in-out infinite;}
+.rack-slot.held .rack-tool{transform:rotate(-16deg) translate(-4px,-3px);filter:drop-shadow(0 6px 5px rgba(0,0,0,.5)) brightness(1.12);}
+.rack-label{font-size:10px;font-weight:700;color:#FDE8C8;letter-spacing:.4px;}
+@keyframes rackSway{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2.4deg)}}
+
+/* ---- Рабочая зона ---- */
+.weld-stage{display:flex;flex-direction:column;gap:10px;min-width:0;}
+.weld-canvas-wrap{
+  position:relative;width:100%;
+  border:4px solid var(--ink);border-radius:18px;overflow:hidden;
+  background:#2B3247;box-shadow:0 10px 24px rgba(51,65,85,.18);
+  line-height:0;
+}
+#wr-canvas{width:100%;height:auto;display:block;cursor:crosshair;}
+/* Над сварочным столом системный курсор скрыт — «курсор» рисует игра
+   (держак/молоток/щётка), иначе он мешает погружению */
+#wt-canvas{width:100%;height:auto;display:block;cursor:none;}
+
+/* Затемнение под маской */
+.weld-mask-overlay{
+  position:absolute;inset:0;pointer-events:none;opacity:0;
+  transition:background .18s ease, opacity .18s ease;
+}
+.weld-mask-overlay.on{opacity:1;}
+.weld-mask-overlay.instant{transition:none;}
+
+/* ============================================================
+   МАСКА — детализированная 3D-анимация надевания.
+   Вид от первого лица: маска «прилетает» сверху, наклонённая
+   (rotateX + translateZ — близко к камере), разворачивается и
+   садится на экран с отскоком и посадкой. Тень маски темнеет
+   вместе с ней (dim-in у оверлея), при посадке — звук и лёгкая
+   тряска стола. Головной обруч маски имеет запаздывающую
+   secondary-анимацию (headWhip) — как у настоящей маски.
+   ============================================================ */
+.weld-mask-visor{
+  position:absolute;inset:0;pointer-events:none;display:none;
+  perspective:760px;perspective-origin:50% 40%;
+}
+.mask-rig{
+  position:absolute;inset:0;transform-style:preserve-3d;
+  will-change:transform,opacity;
+}
+/* Слой слежения: маска плавно доворачивается к электроду (transform ставит JS
+   в updateMaskGaze каждый кадр) — окно фильтра остаётся над местом сварки */
+.mask-gaze{
+  position:absolute;inset:0;transform-style:preserve-3d;
+  will-change:transform;
+}
+/* Тень маски на «лице» — растёт по мере приближения (sync с maskDrop3d) */
+.mask-art{
+  position:absolute;inset:0;width:100%;height:100%;display:block;
+  filter:drop-shadow(0 26px 34px rgba(0,0,0,0));
+}
+/* Стекло фильтра: точно в окне корпуса (совпадает с hole в SVG 192,118 576×188) */
+.mask-lens{
+  position:absolute;left:20%;top:25.1%;width:60%;height:40%;
+  overflow:hidden;border-radius:14px;
+  box-shadow:inset 0 0 0 2px rgba(0,0,0,.55), inset 0 0 18px rgba(0,0,0,.5);
+}
+.mask-glass{
+  position:absolute;inset:0;
+  background:linear-gradient(168deg, rgba(34,72,58,.30) 0%, rgba(12,22,30,.34) 55%, rgba(6,10,16,.40) 100%);
+}
+/* Блик — один пробег по стеклу при посадке маски */
+.mask-sheen{
+  position:absolute;top:-25%;bottom:-25%;left:-42%;width:38%;
+  background:linear-gradient(105deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.42) 50%, rgba(255,255,255,0) 100%);
+  transform:translateX(0) skewX(-18deg);opacity:0;
+}
+
+/* --- Надевание: подлёт → наклон → посадка с отскоком (950ms) --- */
+.weld-mask-visor.drop{display:block;}
+.weld-mask-visor.drop .mask-rig{animation:maskDrop3d .95s both;}
+.weld-mask-visor.drop .mask-art{animation:maskShadowIn .95s both;}
+.weld-mask-visor.drop .mask-head{animation:headWhip .95s both;}
+@keyframes maskDrop3d{
+  0%{
+    transform:translate3d(0,-88%,270px) rotateX(46deg);
+    opacity:0;
+    animation-timing-function:cubic-bezier(.5,0,.75,.4);      /* разгон падения */
+  }
+  7%{opacity:1;}
+  55%{
+    transform:translate3d(0,-7%,64px) rotateX(15deg);
+    animation-timing-function:cubic-bezier(.3,.15,.35,1);     /* торможение к посадке */
+  }
+  66%{
+    transform:translate3d(0,1.6%,0) rotateX(-2.6deg);         /* касание: прижата к лицу */
+    animation-timing-function:cubic-bezier(0,.55,.45,1);      /* отскок */
+  }
+  79%{
+    transform:translate3d(0,-.9%,0) rotateX(.9deg);           /* отпружинила */
+    animation-timing-function:cubic-bezier(.4,0,.6,1);
+  }
+  89%{
+    transform:translate3d(0,.35%,0) rotateX(-.4deg);          /* второе, меньшее касание */
+    animation-timing-function:cubic-bezier(.3,0,.4,1);
+  }
+  100%{transform:translate3d(0,0,0) rotateX(0);opacity:1;}
+}
+@keyframes maskShadowIn{
+  0%{filter:drop-shadow(0 30px 44px rgba(0,0,0,0));}
+  55%{filter:drop-shadow(0 26px 36px rgba(0,0,0,.34));}
+  66%{filter:drop-shadow(0 14px 20px rgba(0,0,0,.6));}
+  100%{filter:drop-shadow(0 16px 24px rgba(0,0,0,.5));}
+}
+/* Запаздывающий хлыст обруча/стрепки — secondary motion */
+.mask-head{transform-box:fill-box;transform-origin:50% 100%;}
+@keyframes headWhip{
+  0%{transform:translateY(0) rotate(0);}
+  18%{transform:translateY(-7%) rotate(-2.4deg);}   /* отстаёт на разгоне */
+  45%{transform:translateY(3.5%) rotate(1.6deg);}   /* догоняет с перегрузом */
+  66%{transform:translateY(-2.5%) rotate(-1.1deg);}// дёрг при касании
+  80%{transform:translateY(1.2%) rotate(.6deg);}
+  92%{transform:translateY(-.5%) rotate(-.3deg);}
+  100%{transform:translateY(0) rotate(0);}
+}
+
+/* --- Состояние «надета»: тихий блик по стеклу один раз --- */
+.weld-mask-visor.hold{display:block;}
+.weld-mask-visor.hold .mask-rig{transform:none;opacity:1;}
+.weld-mask-visor.hold .mask-art{filter:drop-shadow(0 16px 24px rgba(0,0,0,.5));}
+.weld-mask-visor.hold .mask-sheen{animation:sheenSweep 1.15s cubic-bezier(.25,.6,.35,1) .1s both;}
+@keyframes sheenSweep{
+  0%{transform:translateX(0) skewX(-18deg);opacity:0;}
+  14%{opacity:.9;}
+  62%{opacity:.45;}
+  100%{transform:translateX(400%) skewX(-18deg);opacity:0;}
+}
+
+/* --- Снятие: маска взлетает вверх, наклоняясь, и уходит от лица (520ms) --- */
+.weld-mask-visor.lift{display:block;}
+.weld-mask-visor.lift .mask-rig{animation:maskLift3d .52s cubic-bezier(.5,0,.85,.4) both;}
+.weld-mask-visor.lift .mask-art{animation:maskShadowOut .52s ease-in both;}
+.weld-mask-visor.lift .mask-head{animation:headWhipUp .52s ease-out both;}
+@keyframes maskLift3d{
+  0%{transform:translate3d(0,0,0) rotateX(0);opacity:1;}
+  45%{transform:translate3d(0,-30%,90px) rotateX(12deg);opacity:1;}
+  100%{transform:translate3d(0,-92%,240px) rotateX(38deg);opacity:0;}
+}
+@keyframes maskShadowOut{
+  0%{filter:drop-shadow(0 16px 24px rgba(0,0,0,.5));}
+  100%{filter:drop-shadow(0 34px 48px rgba(0,0,0,0));}
+}
+@keyframes headWhipUp{
+  0%{transform:translateY(0) rotate(0);}
+  30%{transform:translateY(4%) rotate(2deg);}
+  100%{transform:translateY(-6%) rotate(-3deg);}
+}
+
+/* --- Затемнение «под маской» синхронно с её подлётом/улётом --- */
+.weld-mask-overlay.dim-in{animation:maskDimIn .95s cubic-bezier(.4,0,.5,1) both;}
+@keyframes maskDimIn{
+  0%{opacity:0;}
+  30%{opacity:.26;}
+  62%{opacity:.7;}
+  100%{opacity:1;}
+}
+.weld-mask-overlay.dim-out{animation:maskDimOut .5s ease-in both;}
+@keyframes maskDimOut{
+  0%{opacity:1;}
+  100%{opacity:0;}
+}
+
+/* --- Лёгкая тряска стола при посадке маски (звук «клац») --- */
+.weld-canvas-wrap.shake{animation:shakeWrap .22s cubic-bezier(.36,.07,.19,.97) both;}
+@keyframes shakeWrap{
+  0%,100%{transform:translate(0,0);}
+  20%{transform:translate(-2px,1.5px);}
+  40%{transform:translate(2px,-1px);}
+  60%{transform:translate(-1.5px,-1px);}
+  80%{transform:translate(1px,1px);}
+}
+
+/* Белая вспышка без маски */
+.weld-flash{
+  position:absolute;inset:0;pointer-events:none;opacity:0;
+  background:radial-gradient(circle at 50% 45%, #FFFFFF 0%, #FEF9C3 55%, rgba(254,249,195,0) 100%);
+}
+
+/* Красный винъет от жара (дешёвая спецовка) */
+.weld-heat-vignette{
+  position:absolute;inset:0;pointer-events:none;opacity:0;
+  background:radial-gradient(ellipse at center, rgba(239,68,68,0) 42%, rgba(220,38,38,.55) 78%, rgba(153,27,27,.85) 100%);
+  transition:opacity .3s;
+}
+
+/* Предупреждение «ПРИЛИП!» */
+.weld-stick-warning{
+  position:absolute;left:50%;top:14%;transform:translateX(-50%) scale(.8);
+  background:#DC2626;color:#fff;font-weight:900;font-size:20px;letter-spacing:.04em;
+  border:3px solid #7F1D1D;border-radius:14px;padding:8px 20px;
+  opacity:0;pointer-events:none;transition:opacity .15s, transform .15s cubic-bezier(.34,1.56,.64,1);
+  animation:stickPulse .45s infinite;text-align:center;white-space:nowrap;
+}
+.weld-stick-warning.show{opacity:1;transform:translateX(-50%) scale(1);}
+@keyframes stickPulse{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,.7);}50%{box-shadow:0 0 0 12px rgba(220,38,38,0);}}
+
+/* Тултип-подсказка над курсором */
+.weld-tooltip{
+  position:absolute;pointer-events:none;opacity:0;
+  background:rgba(51,65,85,.92);color:#FEF3C7;font-size:12px;font-weight:700;
+  border-radius:10px;padding:4px 10px;transform:translate(-50%,-140%);
+  transition:opacity .15s;white-space:nowrap;z-index:5;
+}
+.weld-tooltip.show{opacity:1;}
+
+/* Статус-бар под столом */
+.weld-statusbar{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  background:var(--card);border:3px solid var(--line);border-radius:14px;
+  padding:8px 14px;font-size:13px;font-weight:700;color:#64748B;
+}
+.weld-statusbar #wt-phase-hint{flex:1;min-width:200px;}
+.weld-stat-chip{background:#F1F5F9;border:2px solid var(--line);border-radius:10px;padding:3px 10px;font-size:12.5px;}
+.weld-stat-chip b{color:var(--ink);}
+
+/* ---- Наставник ---- */
+.weld-mentor{align-items:center;text-align:center;}
+.mentor-face{width:110px;height:110px;}
+.mentor-face svg{width:100%;height:100%;}
+.mentor-bubble{
+  background:var(--warm);border:3px solid var(--ink);border-radius:16px;
+  padding:10px 12px;font-size:13.5px;font-weight:700;line-height:1.4;
+  min-height:74px;display:flex;align-items:center;justify-content:center;
+  position:relative;width:100%;
+}
+.mentor-bubble::before{
+  content:"";position:absolute;top:-11px;left:50%;transform:translateX(-50%) rotate(45deg);
+  width:16px;height:16px;background:var(--warm);
+  border-left:3px solid var(--ink);border-top:3px solid var(--ink);
+}
+.mentor-mood{font-size:12px;font-weight:800;color:#94A3B8;text-transform:uppercase;letter-spacing:.06em;}
+.mentor-mood.mood-happy{color:#059669;}
+.mentor-mood.mood-angry{color:#DC2626;}
+.mentor-mood.mood-amused{color:#D97706;}
+
+/* ---- Модалка результата ---- */
+.weld-result{
+  position:fixed;inset:0;z-index:65;background:rgba(51,65,85,.6);
+  display:none;align-items:center;justify-content:center;padding:20px;
+}
+.weld-result.active{display:flex;}
+.weld-result-box{
+  max-width:460px;width:100%;padding:24px;text-align:center;
+  display:flex;flex-direction:column;gap:12px;align-items:center;
+  animation:popin .25s cubic-bezier(.34,1.56,.64,1);
+}
+.wr-title{font-size:20px;font-weight:900;}
+.wr-face{width:90px;height:90px;}
+.wr-face svg{width:100%;height:100%;}
+.wr-verdict{font-size:17px;font-weight:900;border-radius:12px;padding:6px 16px;border:3px solid var(--ink);}
+.wr-verdict.good{background:#D1FAE5;color:#065F46;}
+.wr-verdict.bad{background:#FEE2E2;color:#991B1B;}
+.wr-bar{width:100%;height:14px;background:#E2E8F0;border:2px solid var(--ink);border-radius:10px;overflow:hidden;}
+.wr-fill{height:100%;background:linear-gradient(90deg,#F87171,#FBBF24,#34D399);transition:width .6s ease;}
+.wr-line{font-size:14px;font-style:italic;font-weight:600;line-height:1.45;color:#475569;}
+.wr-stats{width:100%;display:flex;flex-direction:column;gap:4px;}
+.wr-stat{display:flex;justify-content:space-between;font-size:13.5px;font-weight:700;border-bottom:2px dashed var(--line);padding:4px 2px;}
+.wr-stat:last-child{border-bottom:none;}
+.wr-reward{font-size:16px;font-weight:800;background:var(--warm);border:3px solid var(--ink);border-radius:14px;padding:8px 18px;}
+.wr-buttons{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;}
+
+/* ---- Адаптив ---- */
+@media (max-width:760px){
+  .weld-layout{grid-template-columns:1fr;}
+  .weld-panel{order:2;}
+  .weld-stage{order:1;}
+  .weld-mentor{order:3;}
+}
+/* ===== settings.css ===== */
+/* ============================================================
+   ЭКРАН НАСТРОЙЕК
+   Громкость звука и сброс прогресса.
+   ============================================================ */
+.settings-card{padding:26px;width:100%;max-width:520px;display:flex;flex-direction:column;gap:20px;margin-top:10px;}
+.setting-row{display:flex;flex-direction:column;gap:8px;}
+.setting-row label{font-weight:800;font-size:16px;}
+input[type=range]{width:100%;accent-color:var(--accent);cursor:inherit;height:26px;}
+/* ===== preload.css ===== */
+/* ============================================================
+   КИНЕМАТИЧЕСКИЙ ПРОЛОГ (ЗАГРУЗОЧНЫЙ ЭКРАН) — v2
+   Светлый фон → облачный параллакс + искры у логотипа →
+   шов-прогресс (вместо голых процентов) → пульс буквы R
+   (двухступенчатый) → Импульс 1 (рубиновый свет за логотипом,
+   раскрывается и держится) → Импульс 2 (туман в два слоя +
+   рубиновая кайма + тряска экрана) → «выныривание камеры из
+   облаков» (spring-зум + roll + размытие логотипа) → сборка меню.
+   Таймингом управляет js/preload.js, здесь — только визуал.
+   ============================================================ */
+
+#preload{
+  position:fixed;inset:0;z-index:100;overflow:hidden;
+  background:radial-gradient(120% 95% at 50% 38%, #FCFBF8 0%, #F4F1EA 55%, #EAE5DC 100%);
+  display:flex;align-items:center;justify-content:center;
+}
+/* Финал: оверлей растворяется, под ним собирается интерфейс сайта */
+#preload.done{opacity:0;pointer-events:none;transition:opacity .5s ease .06s;}
+
+/* ---- Тряска экрана (Импульс 2): класс вешает js на #pl-shake ---- */
+#pl-shake{position:absolute;inset:0;will-change:transform;}
+#pl-shake.shake{animation:plShake .28s cubic-bezier(.36,.07,.19,.97) both;}
+@keyframes plShake{
+  0%{transform:translate(0,0);}
+  20%{transform:translate(-4px,3px);}
+  40%{transform:translate(4px,-3px);}
+  60%{transform:translate(-3px,-2px);}
+  80%{transform:translate(3px,2px);}
+  100%{transform:translate(0,0);}
+}
+
+/* ---- A1: облачный параллакс. Два слоя глубины; JS сдвигает слои
+        по data-depth во время нырка камеры, CSS — медленный дрейф. ---- */
+#pl-clouds{position:absolute;inset:0;pointer-events:none;}
+.cloud-layer{position:absolute;inset:-25%;will-change:transform;}
+.cl{
+  position:absolute;border-radius:50%;filter:blur(22px);
+  background:radial-gradient(circle at 42% 40%, rgba(163,178,196,.34) 0%, rgba(186,197,210,.2) 45%, rgba(200,208,218,0) 72%);
+}
+.cl1{width:46vw;height:20vh;left:-6%;top:16%;animation:clDrift 26s ease-in-out infinite alternate;}
+.cl2{width:38vw;height:16vh;left:58%;top:8%;animation:clDrift 32s ease-in-out -8s infinite alternate-reverse;}
+.cl3{width:52vw;height:22vh;left:22%;top:70%;animation:clDrift 29s ease-in-out -14s infinite alternate;}
+.cl4{width:30vw;height:13vh;left:8%;top:52%;opacity:.75;animation:clDrift 24s ease-in-out -5s infinite alternate-reverse;}
+.cl5{width:34vw;height:15vh;left:66%;top:64%;opacity:.8;animation:clDrift 27s ease-in-out -19s infinite alternate;}
+@keyframes clDrift{
+  from{transform:translateX(-4vw);}
+  to{transform:translateX(5vw);}
+}
+
+/* ---- Камера: зум/roll «вперёд/вниз» ставит spring-интегратор в js/preload.js ---- */
+#preload-cam{
+  position:absolute;inset:0;
+  display:flex;align-items:center;justify-content:center;
+  will-change:transform;
+}
+
+/* Сцена прелоада: логотип + шов-прогресс */
+#preload-stage{
+  display:flex;flex-direction:column;align-items:center;gap:34px;
+  animation:plLogoIn .6s cubic-bezier(.2,.85,.3,1.15) both;
+}
+@keyframes plLogoIn{
+  from{opacity:0;transform:scale(.9);filter:blur(8px);}
+  to{opacity:1;transform:none;filter:blur(0);}
+}
+
+#pl-logo-wrap{position:relative;display:flex;align-items:center;justify-content:center;}
+#pl-logo svg{
+  width:min(60vw,440px);height:auto;display:block;
+  filter:drop-shadow(0 12px 26px rgba(51,65,85,.16));
+}
+/* JS вешает размытие логотипа во время нырка камеры прямо сюда */
+#pl-logo{will-change:filter;}
+
+/* ---- A2: искры/угольки у логотипа (сварочная тема первой фазы) ---- */
+#pl-sparks{position:absolute;left:50%;bottom:-6px;width:0;height:0;pointer-events:none;transition:opacity .4s ease;}
+#pl-sparks.off{opacity:0;}
+#pl-sparks i{
+  position:absolute;bottom:0;border-radius:50%;
+  box-shadow:0 0 7px 2px rgba(255,150,60,.55);
+  animation:sparkUp 2.6s ease-in infinite;
+}
+#pl-sparks i:nth-child(1){left:-150px;width:4px;height:4px;background:#FFB45C;animation-delay:.1s;animation-duration:2.8s;}
+#pl-sparks i:nth-child(2){left:-96px;width:3px;height:3px;background:#FF7A8A;animation-delay:.7s;animation-duration:3.2s;}
+#pl-sparks i:nth-child(3){left:-42px;width:5px;height:5px;background:#FFC97E;animation-delay:1.3s;animation-duration:2.5s;}
+#pl-sparks i:nth-child(4){left:6px;width:3px;height:3px;background:#FF8A5C;animation-delay:.4s;animation-duration:3s;}
+#pl-sparks i:nth-child(5){left:58px;width:4px;height:4px;background:#FF7A8A;animation-delay:1.8s;animation-duration:2.7s;}
+#pl-sparks i:nth-child(6){left:112px;width:3px;height:3px;background:#FFB45C;animation-delay:.9s;animation-duration:3.4s;}
+#pl-sparks i:nth-child(7){left:168px;width:4px;height:4px;background:#FFC97E;animation-delay:2.2s;animation-duration:2.6s;}
+#pl-sparks i:nth-child(8){left:-186px;width:3px;height:3px;background:#FF8A5C;animation-delay:1.6s;animation-duration:3.1s;}
+#pl-sparks i:nth-child(9){left:-12px;width:4px;height:4px;background:#FFB45C;animation-delay:2.6s;animation-duration:2.9s;}
+#pl-sparks i:nth-child(10){left:88px;width:5px;height:5px;background:#FF7A8A;animation-delay:.2s;animation-duration:3.3s;}
+#pl-sparks i:nth-child(11){left:-64px;width:3px;height:3px;background:#FFC97E;animation-delay:2s;animation-duration:2.4s;}
+#pl-sparks i:nth-child(12){left:140px;width:3px;height:3px;background:#FF8A5C;animation-delay:1.1s;animation-duration:3s;}
+@keyframes sparkUp{
+  0%{transform:translate(0,0) scale(.6);opacity:0;}
+  12%{opacity:1;}
+  70%{opacity:.75;}
+  100%{transform:translate(9px,-130px) scale(.25);opacity:0;}
+}
+
+/* ---- Импульс 1: туманный нежный рубиновый свет ЗА логотипом.
+        B1: раскрывается ~0.7с и держится до тумана (не гаснет). ---- */
+#pl-glow{
+  position:absolute;left:50%;top:50%;
+  width:min(78vw,620px);height:min(78vw,620px);
+  transform:translate(-50%,-50%) scale(.35);opacity:0;
+  filter:blur(12px);pointer-events:none;
+  background:radial-gradient(circle, rgba(255,62,92,.5) 0%, rgba(255,116,140,.3) 40%, rgba(255,168,182,0) 70%);
+}
+#pl-glow.fire{animation:glowIn .7s cubic-bezier(.2,.7,.3,1) both;}
+@keyframes glowIn{
+  from{opacity:0;transform:translate(-50%,-50%) scale(.35);}
+  to{opacity:.85;transform:translate(-50%,-50%) scale(1.5);}
+}
+
+/* ---- Пульс буквы R: один двухступенчатый отсвет (мягкий рубин → вспышка ядра).
+       ВАЖНО: transform здесь не анимируем — CSS-transform перекрывает
+       атрибут transform="translate(...)" у <path> и буква уедет в начало координат. ---- */
+#logo-r.pulse{animation:rPulse .95s cubic-bezier(.45,0,.35,1) both;}
+@keyframes rPulse{
+  0%{fill:#FE0008;filter:none;}
+  26%{fill:#FF96A7;filter:drop-shadow(0 0 16px rgba(255,72,104,.9));}
+  48%{fill:#FFC9D4;filter:drop-shadow(0 0 24px rgba(255,72,104,1));}
+  100%{fill:#FE0008;filter:none;}
+}
+
+/* ---- A3/C2: шов-прогресс вместо голых процентов ---- */
+#pl-seam{width:min(60vw,440px);display:flex;flex-direction:column;gap:10px;}
+#pl-seam-line{
+  position:relative;height:7px;border-radius:4px;
+  background:#E3DDD2;box-shadow:inset 0 1px 3px rgba(87,83,78,.25);
+}
+#pl-seam-fill{
+  position:absolute;left:0;top:0;bottom:0;width:0%;border-radius:4px;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,.16) 0 5px, rgba(0,0,0,0) 5px 11px),
+    linear-gradient(90deg,#8A857C,#57534E);
+}
+#pl-seam-head{
+  position:absolute;top:50%;left:0%;width:16px;height:16px;border-radius:50%;
+  transform:translate(-50%,-50%);
+  background:radial-gradient(circle,#FFF7E0 0%,#FFD27A 35%,#FF8A3C 62%,rgba(255,90,40,0) 78%);
+  box-shadow:0 0 12px 4px rgba(255,150,60,.55);
+  animation:headFlicker .42s ease-in-out infinite alternate;
+}
+#pl-seam-head.flare{animation:headFlare .5s cubic-bezier(.2,.7,.3,1) both;}
+@keyframes headFlicker{
+  from{opacity:.85;transform:translate(-50%,-50%) scale(.9);}
+  to{opacity:1;transform:translate(-50%,-50%) scale(1.12);}
+}
+@keyframes headFlare{
+  0%{transform:translate(-50%,-50%) scale(1.1);}
+  40%{transform:translate(-50%,-50%) scale(2.1);box-shadow:0 0 26px 10px rgba(255,170,80,.8);}
+  100%{transform:translate(-50%,-50%) scale(1.4);opacity:.9;}
+}
+#pl-seam-meta{
+  display:flex;justify-content:space-between;align-items:baseline;
+  font-size:12px;letter-spacing:.14em;color:#8B857B;text-transform:uppercase;
+}
+#pl-counter{font-weight:800;font-variant-numeric:tabular-nums;color:#57534E;}
+
+/* ---- Импульс 2: прозрачный туман ПЕРЕД логотипом на весь экран.
+        B2: два слоя в противоположные стороны + рубиновая кайма;
+        рассеивание медленнее (~1.4с). Старая быстрая вспышка убрана (C1). ---- */
+#pl-fog{
+  position:absolute;inset:-14%;opacity:0;pointer-events:none;
+  will-change:transform,opacity,filter;filter:blur(2px);
+  background:radial-gradient(62% 56% at 50% 50%, rgba(0,0,0,0) 60%, rgba(255,96,120,.14) 78%, rgba(255,96,120,0) 90%);
+}
+#pl-fog i{position:absolute;inset:0;display:block;}
+.fog-a{
+  background:
+    radial-gradient(44% 36% at 26% 28%, rgba(255,255,255,.95) 0%, rgba(255,255,255,0) 70%),
+    radial-gradient(62% 52% at 50% 82%, rgba(255,251,252,.94) 0%, rgba(255,255,255,0) 72%),
+    radial-gradient(95% 85% at 50% 50%, rgba(250,246,247,.88) 0%, rgba(246,240,241,.62) 60%, rgba(244,238,240,.35) 100%);
+}
+.fog-b{
+  background:
+    radial-gradient(48% 40% at 74% 40%, rgba(255,246,248,.92) 0%, rgba(255,255,255,0) 70%),
+    radial-gradient(40% 34% at 18% 66%, rgba(255,240,243,.8) 0%, rgba(255,255,255,0) 70%),
+    radial-gradient(90% 80% at 55% 45%, rgba(252,248,249,.6) 0%, rgba(248,242,243,.3) 65%, rgba(246,240,241,0) 100%);
+}
+#pl-fog.fire{animation:fogIn .3s cubic-bezier(.3,.6,.4,1) both;}
+@keyframes fogIn{
+  from{opacity:0;transform:scale(.92);}
+  to{opacity:1;transform:scale(1);}
+}
+#pl-fog.fire .fog-a{animation:fogDriftA 3s ease-out both;}
+#pl-fog.fire .fog-b{animation:fogDriftB 3s ease-out both;}
+@keyframes fogDriftA{
+  from{transform:translateX(-7%);}
+  to{transform:translateX(5%);}
+}
+@keyframes fogDriftB{
+  from{transform:translateX(6%);}
+  to{transform:translateX(-6%);}
+}
+/* Рассеивание тумана во время «выныривания камеры» */
+#pl-fog.disperse{animation:fogOut 1.4s cubic-bezier(.25,.6,.35,1) both;}
+@keyframes fogOut{
+  0%{opacity:1;transform:scale(1);filter:blur(2px);}
+  45%{opacity:.7;transform:scale(1.9);filter:blur(10px);}
+  100%{opacity:0;transform:scale(3.1);filter:blur(26px);}
+}
+
+/* ---- A5: подсказка о пропуске ---- */
+#pl-hint{
+  position:absolute;left:50%;bottom:26px;transform:translateX(-50%);
+  font-size:13px;letter-spacing:.06em;color:#8B857B;
+  opacity:0;transition:opacity .4s ease;pointer-events:none;
+}
+#preload.hint-on #pl-hint{opacity:.85;}
+
+/* ============================================================
+   СБОРКА ИНТЕРФЕЙСА САЙТА: элементы меню «собираются» после
+   прелоада (класс .assemble вешает js/preload.js на #screen-menu).
+   B5: всплывают со сдвигом в сторону дрейфа тумана + посадочный
+   bounce на кнопках.
+   ============================================================ */
+#screen-menu.assemble .balance-chip{animation:asmDrop .5s cubic-bezier(.34,1.56,.64,1) both;}
+@keyframes asmDrop{
+  from{opacity:0;transform:translateY(-26px) translateX(-14px);}
+  to{opacity:1;transform:none;}
+}
+#screen-menu.assemble .title-wrap{animation:asmTitle .62s cubic-bezier(.34,1.56,.64,1) .05s both;}
+@keyframes asmTitle{
+  from{opacity:0;transform:scale(.8) translateX(10px);filter:blur(10px);}
+  to{opacity:1;transform:none;filter:blur(0);}
+}
+#screen-menu.assemble .subtitle{animation:asmRise .5s cubic-bezier(.34,1.56,.64,1) .16s both;}
+#screen-menu.assemble .menu-buttons .btn:nth-child(1){animation:asmBtn .55s cubic-bezier(.34,1.56,.64,1) .26s both;}
+#screen-menu.assemble .menu-buttons .btn:nth-child(2){animation:asmBtn .55s cubic-bezier(.34,1.56,.64,1) .36s both;}
+#screen-menu.assemble .menu-buttons .btn:nth-child(3){animation:asmBtn .55s cubic-bezier(.34,1.56,.64,1) .46s both;}
+#screen-menu.assemble .menu-buttons .btn:nth-child(4){animation:asmBtn .55s cubic-bezier(.34,1.56,.64,1) .56s both;}
+#screen-menu.assemble .menu-content > p{animation:asmRise .5s ease .66s both;}
+#screen-menu.assemble .menu-footer{animation:asmRise .5s ease .78s both;}
+/* DLC-карусель въезжает слева последней (данные — banners/, движок — js/screens/banners.js) */
+#screen-menu.assemble #dlc-banners{animation:asmDlc .55s cubic-bezier(.34,1.56,.64,1) .9s both;}
+@keyframes asmDlc{
+  from{opacity:0;transform:translateX(-28px);}
+  to{opacity:1;transform:none;}
+}
+@keyframes asmRise{
+  from{opacity:0;transform:translateY(24px) translateX(12px);filter:blur(4px);}
+  to{opacity:1;transform:none;filter:blur(0);}
+}
+@keyframes asmBtn{
+  0%{opacity:0;transform:translateY(26px) translateX(14px) scale(.92);filter:blur(4px);}
+  62%{opacity:1;transform:translateY(-5px) translateX(0) scale(1.04);filter:blur(0);}
+  100%{opacity:1;transform:none;filter:blur(0);}
+}
+
+/* ---- A6: prefers-reduced-motion — без дрейфа, тряски и искр ---- */
+@media (prefers-reduced-motion: reduce){
+  .cl,#pl-sparks i,#pl-seam-head{animation:none !important;}
+  #preload-stage{animation-duration:.01s;}
+  #pl-shake.shake{animation:none !important;}
+  #pl-fog.fire .fog-a,#pl-fog.fire .fog-b{animation:none !important;}
+  #pl-fog.disperse{animation-duration:.6s;}
+}
+/* ===== intro.css ===== */
+/* ============================================================
+   ИНТРО-КОМИКС «КАБИНЕТ МИХАЛЫЧА» — все визуальные анимации.
+   Логика сцен и тайминги — в js/screens/intro.js.
+   ============================================================ */
+
+/* ---- Оверлей комикса: сцена сверху, диалоговая панель снизу ---- */
+#intro-overlay{
+  position:fixed;inset:0;z-index:60;
+  background:#0F172A;
+  display:flex;flex-direction:column;
+  opacity:0;transition:opacity .35s ease;
+}
+#intro-overlay.active{opacity:1;}
+
+#intro-stage-wrap{
+  position:relative;flex:1;min-height:0;overflow:hidden;
+}
+#intro-svg{width:100%;height:100%;display:block;}
+
+/* Сцены: плавный cross-fade + лёгкий сдвиг */
+.intro-scene{
+  opacity:0;visibility:hidden;transform:translateX(26px);
+  transition:opacity .45s ease,transform .45s ease,visibility .45s;
+}
+.intro-scene.active{opacity:1;visibility:visible;transform:translateX(0);}
+
+/* ---- Титры-подписи (upper-left, как в комиксах) ---- */
+#intro-caption{
+  position:absolute;top:18px;left:18px;max-width:46%;
+  background:#FEF3C7;border:3px solid var(--ink);border-radius:14px;
+  padding:12px 16px;font-style:italic;font-weight:600;font-size:15.5px;
+  line-height:1.45;color:var(--ink);white-space:pre-line;
+  transform:rotate(-1deg);box-shadow:0 6px 0 rgba(51,65,85,.25);
+  opacity:0;pointer-events:none;
+}
+#intro-caption.show{animation:caption-pop .35s cubic-bezier(.34,1.56,.64,1) forwards;}
+@keyframes caption-pop{
+  from{opacity:0;transform:rotate(-1deg) translateY(-12px) scale(.9);}
+  to{opacity:1;transform:rotate(-1deg) translateY(0) scale(1);}
+}
+
+/* ---- Кнопка «Пропустить» ---- */
+#intro-skip{
+  position:absolute;top:14px;right:16px;z-index:5;
+  font-family:inherit;font-size:14px;font-weight:800;color:var(--ink);
+  background:rgba(255,255,255,.88);border:3px solid var(--ink);border-radius:14px;
+  padding:8px 14px;cursor:inherit;
+  box-shadow:0 4px 0 rgba(51,65,85,.3);
+  transition:transform .15s cubic-bezier(.34,1.56,.64,1);
+}
+#intro-skip:hover{transform:translateY(-2px);}
+#intro-skip:active{transform:translateY(2px) scale(.95);}
+
+/* ---- Штамп «СТОЙ!» ---- */
+#intro-stamp{
+  position:absolute;left:50%;top:42%;z-index:6;
+  transform:translate(-50%,-50%) rotate(-8deg) scale(2.6);
+  font-size:clamp(64px,11vw,130px);font-weight:900;letter-spacing:.04em;
+  color:#EF4444;
+  -webkit-text-stroke:3px #7F1D1D;paint-order:stroke fill;
+  text-shadow:0 10px 0 rgba(51,65,85,.3);
+  opacity:0;pointer-events:none;white-space:nowrap;
+}
+#intro-stamp.show{animation:stamp-in .32s cubic-bezier(.34,1.56,.64,1) forwards;}
+@keyframes stamp-in{
+  from{opacity:0;transform:translate(-50%,-50%) rotate(-8deg) scale(2.6);}
+  to{opacity:1;transform:translate(-50%,-50%) rotate(-8deg) scale(1);}
+}
+
+/* ---- Тряска сцены (на «СТОЙ!») ---- */
+#intro-stage-wrap.shake{animation:intro-shake .4s linear;}
+@keyframes intro-shake{
+  0%,100%{transform:translate(0,0);}
+  20%{transform:translate(-7px,4px);}
+  40%{transform:translate(6px,-5px);}
+  60%{transform:translate(-5px,-3px);}
+  80%{transform:translate(4px,5px);}
+}
+
+/* ---- Iris-out: чёрное кольцо схлопывается в точку ---- */
+#intro-iris{position:absolute;inset:0;z-index:7;pointer-events:none;}
+#intro-iris::after{
+  content:"";position:absolute;left:50%;top:52%;
+  width:260vmax;height:260vmax;transform:translate(-50%,-50%);
+  border-radius:50%;box-shadow:0 0 0 220vmax #1E293B;
+}
+#intro-iris.run::after{animation:intro-iris-close 1.15s cubic-bezier(.5,0,.75,.4) forwards;}
+@keyframes intro-iris-close{
+  from{width:260vmax;height:260vmax;}
+  to{width:0;height:0;}
+}
+
+/* ---- Финальная карточка миссии ---- */
+#intro-endcard{
+  position:absolute;inset:0;z-index:8;
+  display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  text-align:center;padding:24px;
+}
+#intro-endcard.show{animation:endcard-in .5s cubic-bezier(.34,1.56,.64,1) forwards;}
+@keyframes endcard-in{
+  from{opacity:0;transform:scale(.86);}
+  to{opacity:1;transform:scale(1);}
+}
+.endcard-kicker{font-size:18px;font-weight:900;letter-spacing:.35em;color:#FBBF24;}
+.endcard-title{font-size:clamp(40px,7vw,72px);font-weight:900;color:#FFFFFF;letter-spacing:.06em;text-shadow:0 6px 0 rgba(0,0,0,.35);}
+.endcard-sub{font-size:16px;font-style:italic;color:#CBD5E1;margin-bottom:14px;}
+
+/* ---- Диалоговая панель внизу ---- */
+#intro-panel{
+  background:var(--card);border-top:4px solid var(--ink);
+  padding:14px 22px 18px;display:flex;flex-direction:column;gap:10px;
+  min-height:196px;transition:opacity .3s ease;
+}
+#intro-panel.gone{opacity:0;pointer-events:none;}
+.intro-speaker,.intro-text,.intro-actions{max-width:920px;width:100%;margin:0 auto;}
+.intro-speaker{font-weight:900;font-size:17px;color:var(--accent-dark);}
+.intro-text{
+  min-height:88px;font-size:17px;line-height:1.5;white-space:pre-line;
+  background:var(--bg);border:2px dashed var(--line);border-radius:16px;padding:14px 16px;
+}
+.intro-caret{display:inline-block;width:9px;height:18px;background:var(--accent);vertical-align:-3px;animation:intro-blink .7s infinite;}
+@keyframes intro-blink{50%{opacity:0;}}
+.intro-actions{display:flex;justify-content:flex-end;min-height:46px;align-items:center;}
+
+/* ---- Окно ввода имени (и его захлопывание) ---- */
+.intro-input-box{display:flex;gap:10px;width:100%;}
+.intro-input-box input{
+  flex:1;font-family:inherit;font-size:17px;font-weight:700;color:var(--ink);
+  background:var(--bg);border:3px solid var(--ink);border-radius:14px;padding:11px 16px;
+}
+.intro-input-box input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(245,158,11,.3);}
+.intro-input-box.slam{animation:intro-slam-out .4s cubic-bezier(.5,0,.75,.4) forwards;}
+@keyframes intro-slam-out{
+  0%{transform:scale(1) rotate(0);opacity:1;}
+  35%{transform:scale(1.06) rotate(-2deg);opacity:1;}
+  100%{transform:scale(.15) rotate(-9deg) translateY(46px);opacity:0;}
+}
+
+/* ---- Варианты ответа ---- */
+.intro-choices{display:flex;gap:12px;}
+.intro-choices .btn{min-width:150px;}
+
+/* ============================================================
+   АНИМАЦИИ ВНУТРИ SVG-СЦЕН
+   ============================================================ */
+
+/* Дверь в кабинет: створка сжимается к петле, свет выливается */
+#in-door-panel{
+  transform-box:fill-box;transform-origin:0% 50%;
+  transition:transform .7s cubic-bezier(.22,.61,.36,1);
+}
+#in-door-panel.open{transform:scaleX(.14);}
+#in-door-light{transition:opacity .6s ease;}
+#in-door-light.on{opacity:.9;}
+
+/* Игрок входит из двери (офисная сцена): шаг с покачиванием.
+   Останавливается у стены перед постером — левее чертёжной карточки лекции,
+   чтобы во время лекции не прятаться за ней */
+#in-player{transform:translateX(-370px);}
+#in-player.entering{animation:intro-player-enter 1.5s cubic-bezier(.22,.61,.36,1) forwards;}
+@keyframes intro-player-enter{
+  0%{transform:translateX(-370px) translateY(0);}
+  20%{transform:translateX(-300px) translateY(-6px);}
+  40%{transform:translateX(-225px) translateY(0);}
+  60%{transform:translateX(-140px) translateY(-6px);}
+  80%{transform:translateX(-55px) translateY(0);}
+  100%{transform:translateX(0) translateY(0);}
+}
+
+/* Игрок в коридоре: идёт к выходу; .stopped — замирает на «СТОЙ!» */
+#in-walk-player.walking{animation:intro-walk-across 2.6s linear forwards;}
+@keyframes intro-walk-across{
+  0%{transform:translateX(0) translateY(0);}
+  12.5%{transform:translateX(37px) translateY(-5px);}
+  25%{transform:translateX(75px) translateY(0);}
+  37.5%{transform:translateX(112px) translateY(-5px);}
+  50%{transform:translateX(150px) translateY(0);}
+  62.5%{transform:translateX(187px) translateY(-5px);}
+  75%{transform:translateX(225px) translateY(0);}
+  87.5%{transform:translateX(262px) translateY(-5px);}
+  100%{transform:translateX(300px) translateY(0);}
+}
+#in-walk-player.stopped,
+#in-walk-player.stopped *{animation-play-state:paused !important;}
+
+/* Оборот фигуры (scaleX к центру своей коробки) */
+#in-walk-fig{
+  transform-box:fill-box;transform-origin:50% 50%;
+  transition:transform .3s cubic-bezier(.34,1.56,.64,1);
+}
+#in-walk-fig.turned{transform:scaleX(-1);}
+
+/* Чертёжная карточка лекции: выезжает справа */
+.intro-lecture{
+  opacity:0;transform:translateX(70px);pointer-events:none;
+  transition:opacity .4s ease,transform .45s cubic-bezier(.34,1.56,.64,1);
+}
+.intro-lecture.show{opacity:1;transform:translateX(0);}
+
+/* Дуга на схеме d2 мерцает (scale от центра самой вспышки) */
+#in-arc-star{
+  transform-box:fill-box;transform-origin:50% 50%;
+  animation:arc-flicker .5s ease-in-out infinite alternate;
+}
+@keyframes arc-flicker{
+  from{opacity:.75;transform:scale(.92);}
+  to{opacity:1;transform:scale(1.06);}
+}
+
+/* Пары над кружкой */
+#in-steam path{animation:steam-rise 2.4s ease-in-out infinite;}
+#in-steam path:last-child{animation-delay:1.2s;}
+@keyframes steam-rise{
+  0%{opacity:0;transform:translateY(6px);}
+  35%{opacity:.85;}
+  100%{opacity:0;transform:translateY(-10px);}
+}
+
+/* Секундная стрелка часов */
+#in-clock-second{
+  transform-box:view-box;transform-origin:392px 118px;
+  animation:clock-tick 60s steps(60) infinite;
+}
+@keyframes clock-tick{from{transform:rotate(0);}to{transform:rotate(360deg);}}
+
+/* Мухи над урной */
+.fly-a{animation:fly-orbit-a 3.2s ease-in-out infinite;}
+.fly-b{animation:fly-orbit-b 2.7s ease-in-out infinite;}
+.fly-c{animation:fly-orbit-c 3.8s ease-in-out infinite;}
+@keyframes fly-orbit-c{
+  0%,100%{transform:translate(0,0);}
+  20%{transform:translate(-18px,14px);}
+  45%{transform:translate(12px,22px);}
+  70%{transform:translate(22px,-8px);}
+  90%{transform:translate(-8px,-16px);}
+}
+
+/* Пыльные облачка из-под ног во время ходьбы */
+#in-walk-player .dust{opacity:0;transform-box:fill-box;transform-origin:50% 50%;}
+#in-walk-player.walking .dust{animation:intro-dust .7s ease-out infinite;}
+#in-walk-player.walking .d2{animation-delay:.23s;}
+#in-walk-player.walking .d3{animation-delay:.46s;}
+@keyframes intro-dust{
+  0%{opacity:.85;transform:translate(0,0) scale(.4);}
+  100%{opacity:0;transform:translate(-26px,-12px) scale(1.35);}
+}
+
+/* Указывающая рука Михалыча: короткие «тычки» в сторону бака */
+#in-point-arm{animation:point-jab 1.8s ease-in-out infinite;}
+@keyframes point-jab{
+  0%,100%{transform:translateX(0);}
+  45%{transform:translateX(-12px);}
+  60%{transform:translateX(-12px);}
+}
+@keyframes fly-orbit-a{
+  0%,100%{transform:translate(0,0);}
+  25%{transform:translate(26px,-14px);}
+  50%{transform:translate(-10px,-24px);}
+  75%{transform:translate(-24px,8px);}
+}
+@keyframes fly-orbit-b{
+  0%,100%{transform:translate(0,0);}
+  30%{transform:translate(-22px,12px);}
+  60%{transform:translate(14px,20px);}
+  85%{transform:translate(24px,-10px);}
+}
+
+/* Крупный план: лучи медленно крутятся, голова «выпруживается» */
+#in-rays{
+  transform-box:view-box;transform-origin:480px 270px;
+  animation:rays-spin 26s linear infinite;
+}
+@keyframes rays-spin{from{transform:rotate(0);}to{transform:rotate(360deg);}}
+#in-closeup-head{
+  transform-box:fill-box;transform-origin:50% 60%;
+  animation:head-pop .45s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes head-pop{
+  from{transform:scale(.72);}
+  to{transform:scale(1);}
+}
+#in-wink-spark{animation:spark-pop .5s cubic-bezier(.34,1.56,.64,1);}
+@keyframes spark-pop{
+  from{transform:scale(0) rotate(-40deg);opacity:0;}
+  to{transform:scale(1) rotate(0);opacity:1;}
+}
+
+/* ---- Уважение к prefers-reduced-motion: гасим циклические анимации ---- */
+@media (prefers-reduced-motion: reduce){
+  #in-rays,#in-steam path,#in-clock-second,.fly-a,.fly-b,.fly-c,#in-arc-star,#in-point-arm,#in-walk-player .dust{animation:none;}
+  #intro-stage-wrap.shake{animation:none;}
+  #in-walk-player.walking{animation-duration:.01s;}
+  #in-player.entering{animation-duration:.01s;}
+}
+</style>
+
+
+
+
+
+
+
+
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/menu.css">
+<link rel="stylesheet" href="css/banners.css">
+<link rel="stylesheet" href="css/shop.css">
+<link rel="stylesheet" href="css/missions.css">
+<link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="css/settings.css">
+<link rel="stylesheet" href="css/preload.css">
+<link rel="stylesheet" href="css/intro.css">
+</head>
+<body>
+
+<!-- ==================== ЭКРАНЫ ИГРЫ ==================== -->
+<!-- Разметка каждого экрана строится своим модулем (js/screens/*.js, js/game/welding.js) -->
+<!-- ==================== КИНЕМАТИЧЕСКИЙ ПРОЛОГ (ЗАГРУЗОЧНЫЙ ЭКРАН) ==================== -->
+<div id="preload" role="status" aria-label="Загрузка">
+  <div id="pl-shake">
+    <div id="pl-clouds" aria-hidden="true">
+      <div class="cloud-layer" data-depth="0.35"><i class="cl cl1"></i><i class="cl cl2"></i><i class="cl cl3"></i></div>
+      <div class="cloud-layer" data-depth="0.75"><i class="cl cl4"></i><i class="cl cl5"></i></div>
+    </div>
+    <div id="preload-cam">
+      <div id="preload-stage">
+        <div id="pl-logo-wrap">
+          <div id="pl-glow"></div>
+          <div id="pl-logo" aria-hidden="true"></div>
+          <div id="pl-sparks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div id="pl-seam">
+          <div id="pl-seam-line"><div id="pl-seam-fill"></div><i id="pl-seam-head"></i></div>
+          <div id="pl-seam-meta"><span>шов загрузки</span><span id="pl-counter" aria-live="polite">0%</span></div>
+        </div>
+      </div>
+    </div>
+    <div id="pl-fog" aria-hidden="true"><i class="fog-a"></i><i class="fog-b"></i></div>
+  </div>
+  <div id="pl-hint">Клик или Esc — пропустить пролог</div>
+</div>
+<section id="screen-menu" class="screen active"></section>
+<section id="screen-shop" class="screen"></section>
+<section id="screen-missions" class="screen"></section>
+<section id="screen-settings" class="screen"></section>
+<section id="screen-prep" class="screen"></section>
+<section id="screen-table" class="screen"></section>
+
+<!-- ==================== СКРИПТЫ ==================== -->
+<!-- Порядок подключения важен (classic-скрипты, без модулей — чтобы игра
+     работала по двойному клику через file://). Полное описание структуры: STRUCTURE.md -->
+
+<!-- Ядро: сохранение, звук, UI-оболочка -->
+<script src="js/core/state.js"></script>
+<script src="js/core/audio.js"></script>
+<script src="js/core/ui.js"></script>
+
+<!-- Данные миссий: по файлу на каждую (самостоятельные модули-описания) -->
+<script src="missions/mission-1.js"></script>
+<script src="missions/mission-2.js"></script>
+<script src="missions/mission-3.js"></script>
+
+<!-- DLC-баннеры меню: по файлу на каждый баннер (только текст, правится быстро) -->
+<script src="banners/dlc-slesar.js"></script>
+<script src="banners/dlc-fermer.js"></script>
+<script src="banners/dlc-svaebom.js"></script>
+<script src="banners/dlc-povar.js"></script>
+<script src="banners/dlc-lekar.js"></script>
+<script src="banners/dlc-mangal.js"></script>
+
+<!-- Каталог снаряжения и реестр миссий (подхватывает MISSION_DEFS) -->
+<script src="js/data/database.js"></script>
+
+<!-- Экраны -->
+<script src="js/screens/menu.js"></script>
+<script src="js/screens/banners.js"></script>
+<script src="js/screens/shop.js"></script>
+<script src="js/screens/missions.js"></script>
+<script src="js/screens/settings.js"></script>
+<script src="js/screens/dialogue.js"></script>
+<script src="js/screens/intro.js"></script>
+
+<!-- Игровая часть: сварочный стол (пока заглушка, дальше — Canvas-симулятор) -->
+<script src="js/game/welding.js"></script>
+
+<!-- Точка входа: сборка всего и запуск -->
+<script src="js/preload.js"></script>
+<script src="js/main.js"></script>
+
+</body>
+</html>

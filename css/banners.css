@@ -1,0 +1,61 @@
+/* ============================================================
+   DLC-БАННЕРЫ — небольшая карусель в левом верхнем углу меню.
+   Данные — в папке banners/ (по файлу на DLC), движок —
+   js/screens/banners.js. Меняется всё там, здесь только вид.
+   ============================================================ */
+#dlc-banners{
+  position:absolute;top:18px;left:18px;z-index:3;
+  display:flex;flex-direction:column;align-items:flex-start;gap:6px;
+  max-width:min(300px,62vw);
+}
+.dlc-card{
+  background:var(--warm);
+  border:3px solid var(--ink);
+  border-radius:16px;
+  padding:9px 14px 10px;
+  box-shadow:0 5px 0 rgba(51,65,85,.3), 0 8px 16px rgba(0,0,0,.22);
+  cursor:inherit;text-align:left;
+  transition:opacity .26s ease, transform .26s cubic-bezier(.34,1.56,.64,1);
+}
+.dlc-card:hover{transform:translateY(-2px) rotate(-.6deg);}
+/* Состояние «уезжает» при смене баннера (вешает js/screens/banners.js) */
+.dlc-card.dlc-out{opacity:0;transform:translateX(-22px) scale(.96);}
+
+.dlc-head{display:flex;align-items:center;gap:8px;}
+.dlc-chip{
+  background:linear-gradient(180deg,#FBBF24,#F59E0B);
+  color:#fff;border:2px solid var(--ink);border-radius:8px;
+  font-size:10.5px;font-weight:900;letter-spacing:.08em;
+  padding:2px 7px;box-shadow:0 2px 0 rgba(51,65,85,.35);
+  text-shadow:0 1px 0 rgba(51,65,85,.4);
+}
+.dlc-name{font-size:15.5px;font-weight:900;color:var(--ink);text-transform:uppercase;letter-spacing:.02em;}
+.dlc-tagline{font-size:13px;font-style:italic;font-weight:700;color:#7C2D12;margin-top:2px;}
+
+/* Плашка-уведомление («скоро выйдет»): жёлтый значок с лёгкой пульсацией */
+.dlc-note{
+  display:inline-block;margin-top:6px;
+  background:#FDE047;border:2px solid var(--ink);border-radius:999px;
+  font-size:10.5px;font-weight:900;color:var(--ink);
+  padding:2px 10px;transform:rotate(-2deg);
+  box-shadow:2px 2px 0 rgba(51,65,85,.3);
+  animation:dlcNotePulse 2.4s ease-in-out infinite;
+}
+@keyframes dlcNotePulse{
+  0%,100%{transform:rotate(-2deg) scale(1);}
+  50%{transform:rotate(-2deg) scale(1.07);}
+}
+
+/* Точки-индикаторы карусели */
+.dlc-dots{display:flex;gap:5px;padding-left:6px;}
+.dlc-dots i{
+  width:7px;height:7px;border-radius:50%;cursor:inherit;
+  background:rgba(253,230,138,.4);border:1.5px solid rgba(51,65,85,.55);
+  transition:width .2s ease, background .2s ease;
+}
+.dlc-dots i.on{width:16px;border-radius:5px;background:#FDE047;border-color:var(--ink);}
+
+@media (prefers-reduced-motion: reduce){
+  .dlc-card{transition:none;}
+  .dlc-note{animation:none;}
+}

@@ -1,0 +1,24 @@
+/* ============================================================
+   ЭКРАН 2: МАГАЗИН «СпецОснастка»
+   Вкладки категорий и карточки товаров.
+   ============================================================ */
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;max-width:980px;width:100%;}
+.tab{
+  font-family:inherit;font-size:15px;font-weight:800;
+  background:#fff;border:3px solid var(--line);border-radius:16px;
+  padding:9px 18px;cursor:inherit;color:var(--ink);
+  transition:transform .15s cubic-bezier(.34,1.56,.64,1), background .15s;
+}
+.tab:hover{transform:translateY(-2px);}
+.tab.active{background:var(--warm);border-color:var(--ink);}
+.shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;width:100%;max-width:980px;padding-bottom:30px;}
+.item-card{padding:18px;display:flex;flex-direction:column;gap:10px;position:relative;transition:transform .2s cubic-bezier(.34,1.56,.64,1);}
+.item-card:hover{transform:translateY(-4px);}
+.item-card.equipped{border-color:var(--good);box-shadow:0 0 0 3px rgba(52,211,153,.25),0 10px 24px rgba(51,65,85,.10);}
+.item-icon{width:74px;height:74px;align-self:center;}
+.item-name{font-size:19px;font-weight:900;text-align:center;}
+.item-desc{font-size:13.5px;line-height:1.45;color:#64748B;font-style:italic;text-align:center;min-height:56px;}
+.item-stats{background:var(--bg);border-radius:14px;padding:8px 12px;font-size:13px;display:flex;flex-direction:column;gap:4px;}
+.item-stats b{color:var(--ink);}
+.item-price{font-weight:900;font-size:17px;text-align:center;}
+.owned-tag{position:absolute;top:10px;left:10px;background:var(--good);color:#fff;border-radius:10px;padding:2px 10px;font-size:11px;font-weight:800;border:2px solid var(--ink);}

@@ -1,0 +1,50 @@
+/* ============================================================
+   ЭКРАН 3: ВЫБОР ЗАДАНИЯ + ДИАЛОГОВЫЙ ОВЕРЛЕЙ МИХАЛЫЧА
+   ============================================================ */
+.mission-list{display:flex;flex-direction:column;gap:16px;width:100%;max-width:760px;padding-bottom:30px;}
+.mission-card{padding:20px;display:flex;gap:18px;align-items:center;transition:transform .2s cubic-bezier(.34,1.56,.64,1);}
+.mission-card:hover{transform:translateY(-3px);}
+.mission-info{flex:1;min-width:0;}
+.mission-name{font-size:20px;font-weight:900;margin-bottom:4px;}
+.mission-meta{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0;}
+.meta-chip{background:var(--warm);border:2px solid var(--line);border-radius:12px;padding:3px 12px;font-size:13px;font-weight:700;}
+.mission-desc{font-size:14px;color:#64748B;font-style:italic;line-height:1.45;}
+.mission-done{opacity:.55;}
+.mission-icon{flex-shrink:0;display:flex;align-items:center;justify-content:center;width:64px;height:64px;background:var(--bg);border:2px solid var(--line);border-radius:16px;}
+.meta-best{background:#DCFCE7;border-color:#86EFAC;color:#166534;}
+
+/* Низ списка: Михалыч у верстака + прогресс */
+.missions-foot{display:flex;gap:16px;align-items:center;padding:14px 18px;width:100%;}
+.foot-scene{flex-shrink:0;}
+.foot-text{font-size:14px;line-height:1.5;color:#475569;}
+.foot-progress{margin-top:4px;font-weight:800;font-size:13px;color:var(--accent-dark);}
+
+/* ---- Диалоговый оверлей ---- */
+#dialogue-overlay{
+  position:fixed;inset:0;z-index:50;
+  background:rgba(51,65,85,.55);
+  display:none;align-items:flex-end;justify-content:center;
+  padding:24px;
+}
+#dialogue-overlay.active{display:flex;}
+.dialogue-box{
+  width:100%;max-width:860px;
+  background:var(--card);
+  border:4px solid var(--ink);
+  border-radius:24px;
+  box-shadow:0 16px 0 rgba(51,65,85,.35);
+  padding:20px;
+  display:flex;gap:18px;align-items:flex-end;
+  animation:popin .3s cubic-bezier(.34,1.56,.64,1);
+}
+.mihalych-portrait{width:150px;min-width:120px;flex-shrink:0;}
+.dialogue-right{flex:1;display:flex;flex-direction:column;gap:12px;}
+.speaker-name{font-weight:900;font-size:17px;color:var(--accent-dark);}
+.dialogue-text{
+  min-height:96px;font-size:16.5px;line-height:1.55;
+  background:var(--bg);border-radius:16px;padding:14px 16px;
+  border:2px dashed var(--line);
+}
+.dialogue-text .caret{display:inline-block;width:9px;height:18px;background:var(--accent);vertical-align:-3px;animation:blinkc .7s infinite;}
+@keyframes blinkc{50%{opacity:0;}}
+.dialogue-buttons{display:flex;gap:10px;justify-content:flex-end;}

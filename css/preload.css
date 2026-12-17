@@ -1,0 +1,261 @@
+/* ============================================================
+   КИНЕМАТИЧЕСКИЙ ПРОЛОГ (ЗАГРУЗОЧНЫЙ ЭКРАН) — v2
+   Светлый фон → облачный параллакс + искры у логотипа →
+   шов-прогресс (вместо голых процентов) → пульс буквы R
+   (двухступенчатый) → Импульс 1 (рубиновый свет за логотипом,
+   раскрывается и держится) → Импульс 2 (туман в два слоя +
+   рубиновая кайма + тряска экрана) → «выныривание камеры из
+   облаков» (spring-зум + roll + размытие логотипа) → сборка меню.
+   Таймингом управляет js/preload.js, здесь — только визуал.
+   ============================================================ */
+
+#preload{
+  position:fixed;inset:0;z-index:100;overflow:hidden;
+  background:radial-gradient(120% 95% at 50% 38%, #FCFBF8 0%, #F4F1EA 55%, #EAE5DC 100%);
+  display:flex;align-items:center;justify-content:center;
+}
+/* Финал: оверлей растворяется, под ним собирается интерфейс сайта */
+#preload.done{opacity:0;pointer-events:none;transition:opacity .5s ease .06s;}
+
+/* ---- Тряска экрана (Импульс 2): класс вешает js на #pl-shake ---- */
+#pl-shake{position:absolute;inset:0;will-change:transform;}
+#pl-shake.shake{animation:plShake .28s cubic-bezier(.36,.07,.19,.97) both;}
+@keyframes plShake{
+  0%{transform:translate(0,0);}
+  20%{transform:translate(-4px,3px);}
+  40%{transform:translate(4px,-3px);}
+  60%{transform:translate(-3px,-2px);}
+  80%{transform:translate(3px,2px);}
+  100%{transform:translate(0,0);}
+}
+
+/* ---- A1: облачный параллакс. Два слоя глубины; JS сдвигает слои
+        по data-depth во время нырка камеры, CSS — медленный дрейф. ---- */
+#pl-clouds{position:absolute;inset:0;pointer-events:none;}
+.cloud-layer{position:absolute;inset:-25%;will-change:transform;}
+.cl{
+  position:absolute;border-radius:50%;filter:blur(22px);
+  background:radial-gradient(circle at 42% 40%, rgba(163,178,196,.34) 0%, rgba(186,197,210,.2) 45%, rgba(200,208,218,0) 72%);
+}
+.cl1{width:46vw;height:20vh;left:-6%;top:16%;animation:clDrift 26s ease-in-out infinite alternate;}
+.cl2{width:38vw;height:16vh;left:58%;top:8%;animation:clDrift 32s ease-in-out -8s infinite alternate-reverse;}
+.cl3{width:52vw;height:22vh;left:22%;top:70%;animation:clDrift 29s ease-in-out -14s infinite alternate;}
+.cl4{width:30vw;height:13vh;left:8%;top:52%;opacity:.75;animation:clDrift 24s ease-in-out -5s infinite alternate-reverse;}
+.cl5{width:34vw;height:15vh;left:66%;top:64%;opacity:.8;animation:clDrift 27s ease-in-out -19s infinite alternate;}
+@keyframes clDrift{
+  from{transform:translateX(-4vw);}
+  to{transform:translateX(5vw);}
+}
+
+/* ---- Камера: зум/roll «вперёд/вниз» ставит spring-интегратор в js/preload.js ---- */
+#preload-cam{
+  position:absolute;inset:0;
+  display:flex;align-items:center;justify-content:center;
+  will-change:transform;
+}
+
+/* Сцена прелоада: логотип + шов-прогресс */
+#preload-stage{
+  display:flex;flex-direction:column;align-items:center;gap:34px;
+  animation:plLogoIn .6s cubic-bezier(.2,.85,.3,1.15) both;
+}
+@keyframes plLogoIn{
+  from{opacity:0;transform:scale(.9);filter:blur(8px);}
+  to{opacity:1;transform:none;filter:blur(0);}
+}
+
+#pl-logo-wrap{position:relative;display:flex;align-items:center;justify-content:center;}
+#pl-logo svg{
+  width:min(60vw,440px);height:auto;display:block;
+  filter:drop-shadow(0 12px 26px rgba(51,65,85,.16));
+}
+/* JS вешает размытие логотипа во время нырка камеры прямо сюда */
+#pl-logo{will-change:filter;}
+
+/* ---- A2: искры/угольки у логотипа (сварочная тема первой фазы) ---- */
+#pl-sparks{position:absolute;left:50%;bottom:-6px;width:0;height:0;pointer-events:none;transition:opacity .4s ease;}
+#pl-sparks.off{opacity:0;}
+#pl-sparks i{
+  position:absolute;bottom:0;border-radius:50%;
+  box-shadow:0 0 7px 2px rgba(255,150,60,.55);
+  animation:sparkUp 2.6s ease-in infinite;
+}
+#pl-sparks i:nth-child(1){left:-150px;width:4px;height:4px;background:#FFB45C;animation-delay:.1s;animation-duration:2.8s;}
+#pl-sparks i:nth-child(2){left:-96px;width:3px;height:3px;background:#FF7A8A;animation-delay:.7s;animation-duration:3.2s;}
+#pl-sparks i:nth-child(3){left:-42px;width:5px;height:5px;background:#FFC97E;animation-delay:1.3s;animation-duration:2.5s;}
+#pl-sparks i:nth-child(4){left:6px;width:3px;height:3px;background:#FF8A5C;animation-delay:.4s;animation-duration:3s;}
+#pl-sparks i:nth-child(5){left:58px;width:4px;height:4px;background:#FF7A8A;animation-delay:1.8s;animation-duration:2.7s;}
+#pl-sparks i:nth-child(6){left:112px;width:3px;height:3px;background:#FFB45C;animation-delay:.9s;animation-duration:3.4s;}
+#pl-sparks i:nth-child(7){left:168px;width:4px;height:4px;background:#FFC97E;animation-delay:2.2s;animation-duration:2.6s;}
+#pl-sparks i:nth-child(8){left:-186px;width:3px;height:3px;background:#FF8A5C;animation-delay:1.6s;animation-duration:3.1s;}
+#pl-sparks i:nth-child(9){left:-12px;width:4px;height:4px;background:#FFB45C;animation-delay:2.6s;animation-duration:2.9s;}
+#pl-sparks i:nth-child(10){left:88px;width:5px;height:5px;background:#FF7A8A;animation-delay:.2s;animation-duration:3.3s;}
+#pl-sparks i:nth-child(11){left:-64px;width:3px;height:3px;background:#FFC97E;animation-delay:2s;animation-duration:2.4s;}
+#pl-sparks i:nth-child(12){left:140px;width:3px;height:3px;background:#FF8A5C;animation-delay:1.1s;animation-duration:3s;}
+@keyframes sparkUp{
+  0%{transform:translate(0,0) scale(.6);opacity:0;}
+  12%{opacity:1;}
+  70%{opacity:.75;}
+  100%{transform:translate(9px,-130px) scale(.25);opacity:0;}
+}
+
+/* ---- Импульс 1: туманный нежный рубиновый свет ЗА логотипом.
+        B1: раскрывается ~0.7с и держится до тумана (не гаснет). ---- */
+#pl-glow{
+  position:absolute;left:50%;top:50%;
+  width:min(78vw,620px);height:min(78vw,620px);
+  transform:translate(-50%,-50%) scale(.35);opacity:0;
+  filter:blur(12px);pointer-events:none;
+  background:radial-gradient(circle, rgba(255,62,92,.5) 0%, rgba(255,116,140,.3) 40%, rgba(255,168,182,0) 70%);
+}
+#pl-glow.fire{animation:glowIn .7s cubic-bezier(.2,.7,.3,1) both;}
+@keyframes glowIn{
+  from{opacity:0;transform:translate(-50%,-50%) scale(.35);}
+  to{opacity:.85;transform:translate(-50%,-50%) scale(1.5);}
+}
+
+/* ---- Пульс буквы R: один двухступенчатый отсвет (мягкий рубин → вспышка ядра).
+       ВАЖНО: transform здесь не анимируем — CSS-transform перекрывает
+       атрибут transform="translate(...)" у <path> и буква уедет в начало координат. ---- */
+#logo-r.pulse{animation:rPulse .95s cubic-bezier(.45,0,.35,1) both;}
+@keyframes rPulse{
+  0%{fill:#FE0008;filter:none;}
+  26%{fill:#FF96A7;filter:drop-shadow(0 0 16px rgba(255,72,104,.9));}
+  48%{fill:#FFC9D4;filter:drop-shadow(0 0 24px rgba(255,72,104,1));}
+  100%{fill:#FE0008;filter:none;}
+}
+
+/* ---- A3/C2: шов-прогресс вместо голых процентов ---- */
+#pl-seam{width:min(60vw,440px);display:flex;flex-direction:column;gap:10px;}
+#pl-seam-line{
+  position:relative;height:7px;border-radius:4px;
+  background:#E3DDD2;box-shadow:inset 0 1px 3px rgba(87,83,78,.25);
+}
+#pl-seam-fill{
+  position:absolute;left:0;top:0;bottom:0;width:0%;border-radius:4px;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,.16) 0 5px, rgba(0,0,0,0) 5px 11px),
+    linear-gradient(90deg,#8A857C,#57534E);
+}
+#pl-seam-head{
+  position:absolute;top:50%;left:0%;width:16px;height:16px;border-radius:50%;
+  transform:translate(-50%,-50%);
+  background:radial-gradient(circle,#FFF7E0 0%,#FFD27A 35%,#FF8A3C 62%,rgba(255,90,40,0) 78%);
+  box-shadow:0 0 12px 4px rgba(255,150,60,.55);
+  animation:headFlicker .42s ease-in-out infinite alternate;
+}
+#pl-seam-head.flare{animation:headFlare .5s cubic-bezier(.2,.7,.3,1) both;}
+@keyframes headFlicker{
+  from{opacity:.85;transform:translate(-50%,-50%) scale(.9);}
+  to{opacity:1;transform:translate(-50%,-50%) scale(1.12);}
+}
+@keyframes headFlare{
+  0%{transform:translate(-50%,-50%) scale(1.1);}
+  40%{transform:translate(-50%,-50%) scale(2.1);box-shadow:0 0 26px 10px rgba(255,170,80,.8);}
+  100%{transform:translate(-50%,-50%) scale(1.4);opacity:.9;}
+}
+#pl-seam-meta{
+  display:flex;justify-content:space-between;align-items:baseline;
+  font-size:12px;letter-spacing:.14em;color:#8B857B;text-transform:uppercase;
+}
+#pl-counter{font-weight:800;font-variant-numeric:tabular-nums;color:#57534E;}
+
+/* ---- Импульс 2: прозрачный туман ПЕРЕД логотипом на весь экран.
+        B2: два слоя в противоположные стороны + рубиновая кайма;
+        рассеивание медленнее (~1.4с). Старая быстрая вспышка убрана (C1). ---- */
+#pl-fog{
+  position:absolute;inset:-14%;opacity:0;pointer-events:none;
+  will-change:transform,opacity,filter;filter:blur(2px);
+  background:radial-gradient(62% 56% at 50% 50%, rgba(0,0,0,0) 60%, rgba(255,96,120,.14) 78%, rgba(255,96,120,0) 90%);
+}
+#pl-fog i{position:absolute;inset:0;display:block;}
+.fog-a{
+  background:
+    radial-gradient(44% 36% at 26% 28%, rgba(255,255,255,.95) 0%, rgba(255,255,255,0) 70%),
+    radial-gradient(62% 52% at 50% 82%, rgba(255,251,252,.94) 0%, rgba(255,255,255,0) 72%),
+    radial-gradient(95% 85% at 50% 50%, rgba(250,246,247,.88) 0%, rgba(246,240,241,.62) 60%, rgba(244,238,240,.35) 100%);
+}
+.fog-b{
+  background:
+    radial-gradient(48% 40% at 74% 40%, rgba(255,246,248,.92) 0%, rgba(255,255,255,0) 70%),
+    radial-gradient(40% 34% at 18% 66%, rgba(255,240,243,.8) 0%, rgba(255,255,255,0) 70%),
+    radial-gradient(90% 80% at 55% 45%, rgba(252,248,249,.6) 0%, rgba(248,242,243,.3) 65%, rgba(246,240,241,0) 100%);
+}
+#pl-fog.fire{animation:fogIn .3s cubic-bezier(.3,.6,.4,1) both;}
+@keyframes fogIn{
+  from{opacity:0;transform:scale(.92);}
+  to{opacity:1;transform:scale(1);}
+}
+#pl-fog.fire .fog-a{animation:fogDriftA 3s ease-out both;}
+#pl-fog.fire .fog-b{animation:fogDriftB 3s ease-out both;}
+@keyframes fogDriftA{
+  from{transform:translateX(-7%);}
+  to{transform:translateX(5%);}
+}
+@keyframes fogDriftB{
+  from{transform:translateX(6%);}
+  to{transform:translateX(-6%);}
+}
+/* Рассеивание тумана во время «выныривания камеры» */
+#pl-fog.disperse{animation:fogOut 1.4s cubic-bezier(.25,.6,.35,1) both;}
+@keyframes fogOut{
+  0%{opacity:1;transform:scale(1);filter:blur(2px);}
+  45%{opacity:.7;transform:scale(1.9);filter:blur(10px);}
+  100%{opacity:0;transform:scale(3.1);filter:blur(26px);}
+}
+
+/* ---- A5: подсказка о пропуске ---- */
+#pl-hint{
+  position:absolute;left:50%;bottom:26px;transform:translateX(-50%);
+  font-size:13px;letter-spacing:.06em;color:#8B857B;
+  opacity:0;transition:opacity .4s ease;pointer-events:none;
+}
+#preload.hint-on #pl-hint{opacity:.85;}
+
+/* ============================================================
+   СБОРКА ИНТЕРФЕЙСА САЙТА: элементы меню «собираются» после
+   прелоада (класс .assemble вешает js/preload.js на #screen-menu).
+   B5: всплывают со сдвигом в сторону дрейфа тумана + посадочный
+   bounce на кнопках.
+   ============================================================ */
+#screen-menu.assemble .balance-chip{animation:asmDrop .5s cubic-bezier(.34,1.56,.64,1) both;}
+@keyframes asmDrop{
+  from{opacity:0;transform:translateY(-26px) translateX(-14px);}
+  to{opacity:1;transform:none;}
+}
+#screen-menu.assemble .title-wrap{animation:asmTitle .62s cubic-bezier(.34,1.56,.64,1) .05s both;}
+@keyframes asmTitle{
+  from{opacity:0;transform:scale(.8) translateX(10px);filter:blur(10px);}
+  to{opacity:1;transform:none;filter:blur(0);}
+}
+#screen-menu.assemble .subtitle{animation:asmRise .5s cubic-bezier(.34,1.56,.64,1) .16s both;}
+#screen-menu.assemble .menu-buttons .btn:nth-child(1){animation:asmBtn .55s cubic-bezier(.34,1.56,.64,1) .26s both;}
+#screen-menu.assemble .menu-buttons .btn:nth-child(2){animation:asmBtn .55s cubic-bezier(.34,1.56,.64,1) .36s both;}
+#screen-menu.assemble .menu-buttons .btn:nth-child(3){animation:asmBtn .55s cubic-bezier(.34,1.56,.64,1) .46s both;}
+#screen-menu.assemble .menu-buttons .btn:nth-child(4){animation:asmBtn .55s cubic-bezier(.34,1.56,.64,1) .56s both;}
+#screen-menu.assemble .menu-content > p{animation:asmRise .5s ease .66s both;}
+#screen-menu.assemble .menu-footer{animation:asmRise .5s ease .78s both;}
+/* DLC-карусель въезжает слева последней (данные — banners/, движок — js/screens/banners.js) */
+#screen-menu.assemble #dlc-banners{animation:asmDlc .55s cubic-bezier(.34,1.56,.64,1) .9s both;}
+@keyframes asmDlc{
+  from{opacity:0;transform:translateX(-28px);}
+  to{opacity:1;transform:none;}
+}
+@keyframes asmRise{
+  from{opacity:0;transform:translateY(24px) translateX(12px);filter:blur(4px);}
+  to{opacity:1;transform:none;filter:blur(0);}
+}
+@keyframes asmBtn{
+  0%{opacity:0;transform:translateY(26px) translateX(14px) scale(.92);filter:blur(4px);}
+  62%{opacity:1;transform:translateY(-5px) translateX(0) scale(1.04);filter:blur(0);}
+  100%{opacity:1;transform:none;filter:blur(0);}
+}
+
+/* ---- A6: prefers-reduced-motion — без дрейфа, тряски и искр ---- */
+@media (prefers-reduced-motion: reduce){
+  .cl,#pl-sparks i,#pl-seam-head{animation:none !important;}
+  #preload-stage{animation-duration:.01s;}
+  #pl-shake.shake{animation:none !important;}
+  #pl-fog.fire .fog-a,#pl-fog.fire .fog-b{animation:none !important;}
+  #pl-fog.disperse{animation-duration:.6s;}
+}

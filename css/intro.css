@@ -1,0 +1,294 @@
+/* ============================================================
+   ИНТРО-КОМИКС «КАБИНЕТ МИХАЛЫЧА» — все визуальные анимации.
+   Логика сцен и тайминги — в js/screens/intro.js.
+   ============================================================ */
+
+/* ---- Оверлей комикса: сцена сверху, диалоговая панель снизу ---- */
+#intro-overlay{
+  position:fixed;inset:0;z-index:60;
+  background:#0F172A;
+  display:flex;flex-direction:column;
+  opacity:0;transition:opacity .35s ease;
+}
+#intro-overlay.active{opacity:1;}
+
+#intro-stage-wrap{
+  position:relative;flex:1;min-height:0;overflow:hidden;
+}
+#intro-svg{width:100%;height:100%;display:block;}
+
+/* Сцены: плавный cross-fade + лёгкий сдвиг */
+.intro-scene{
+  opacity:0;visibility:hidden;transform:translateX(26px);
+  transition:opacity .45s ease,transform .45s ease,visibility .45s;
+}
+.intro-scene.active{opacity:1;visibility:visible;transform:translateX(0);}
+
+/* ---- Титры-подписи (upper-left, как в комиксах) ---- */
+#intro-caption{
+  position:absolute;top:18px;left:18px;max-width:46%;
+  background:#FEF3C7;border:3px solid var(--ink);border-radius:14px;
+  padding:12px 16px;font-style:italic;font-weight:600;font-size:15.5px;
+  line-height:1.45;color:var(--ink);white-space:pre-line;
+  transform:rotate(-1deg);box-shadow:0 6px 0 rgba(51,65,85,.25);
+  opacity:0;pointer-events:none;
+}
+#intro-caption.show{animation:caption-pop .35s cubic-bezier(.34,1.56,.64,1) forwards;}
+@keyframes caption-pop{
+  from{opacity:0;transform:rotate(-1deg) translateY(-12px) scale(.9);}
+  to{opacity:1;transform:rotate(-1deg) translateY(0) scale(1);}
+}
+
+/* ---- Кнопка «Пропустить» ---- */
+#intro-skip{
+  position:absolute;top:14px;right:16px;z-index:5;
+  font-family:inherit;font-size:14px;font-weight:800;color:var(--ink);
+  background:rgba(255,255,255,.88);border:3px solid var(--ink);border-radius:14px;
+  padding:8px 14px;cursor:inherit;
+  box-shadow:0 4px 0 rgba(51,65,85,.3);
+  transition:transform .15s cubic-bezier(.34,1.56,.64,1);
+}
+#intro-skip:hover{transform:translateY(-2px);}
+#intro-skip:active{transform:translateY(2px) scale(.95);}
+
+/* ---- Штамп «СТОЙ!» ---- */
+#intro-stamp{
+  position:absolute;left:50%;top:42%;z-index:6;
+  transform:translate(-50%,-50%) rotate(-8deg) scale(2.6);
+  font-size:clamp(64px,11vw,130px);font-weight:900;letter-spacing:.04em;
+  color:#EF4444;
+  -webkit-text-stroke:3px #7F1D1D;paint-order:stroke fill;
+  text-shadow:0 10px 0 rgba(51,65,85,.3);
+  opacity:0;pointer-events:none;white-space:nowrap;
+}
+#intro-stamp.show{animation:stamp-in .32s cubic-bezier(.34,1.56,.64,1) forwards;}
+@keyframes stamp-in{
+  from{opacity:0;transform:translate(-50%,-50%) rotate(-8deg) scale(2.6);}
+  to{opacity:1;transform:translate(-50%,-50%) rotate(-8deg) scale(1);}
+}
+
+/* ---- Тряска сцены (на «СТОЙ!») ---- */
+#intro-stage-wrap.shake{animation:intro-shake .4s linear;}
+@keyframes intro-shake{
+  0%,100%{transform:translate(0,0);}
+  20%{transform:translate(-7px,4px);}
+  40%{transform:translate(6px,-5px);}
+  60%{transform:translate(-5px,-3px);}
+  80%{transform:translate(4px,5px);}
+}
+
+/* ---- Iris-out: чёрное кольцо схлопывается в точку ---- */
+#intro-iris{position:absolute;inset:0;z-index:7;pointer-events:none;}
+#intro-iris::after{
+  content:"";position:absolute;left:50%;top:52%;
+  width:260vmax;height:260vmax;transform:translate(-50%,-50%);
+  border-radius:50%;box-shadow:0 0 0 220vmax #1E293B;
+}
+#intro-iris.run::after{animation:intro-iris-close 1.15s cubic-bezier(.5,0,.75,.4) forwards;}
+@keyframes intro-iris-close{
+  from{width:260vmax;height:260vmax;}
+  to{width:0;height:0;}
+}
+
+/* ---- Финальная карточка миссии ---- */
+#intro-endcard{
+  position:absolute;inset:0;z-index:8;
+  display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  text-align:center;padding:24px;
+}
+#intro-endcard.show{animation:endcard-in .5s cubic-bezier(.34,1.56,.64,1) forwards;}
+@keyframes endcard-in{
+  from{opacity:0;transform:scale(.86);}
+  to{opacity:1;transform:scale(1);}
+}
+.endcard-kicker{font-size:18px;font-weight:900;letter-spacing:.35em;color:#FBBF24;}
+.endcard-title{font-size:clamp(40px,7vw,72px);font-weight:900;color:#FFFFFF;letter-spacing:.06em;text-shadow:0 6px 0 rgba(0,0,0,.35);}
+.endcard-sub{font-size:16px;font-style:italic;color:#CBD5E1;margin-bottom:14px;}
+
+/* ---- Диалоговая панель внизу ---- */
+#intro-panel{
+  background:var(--card);border-top:4px solid var(--ink);
+  padding:14px 22px 18px;display:flex;flex-direction:column;gap:10px;
+  min-height:196px;transition:opacity .3s ease;
+}
+#intro-panel.gone{opacity:0;pointer-events:none;}
+.intro-speaker,.intro-text,.intro-actions{max-width:920px;width:100%;margin:0 auto;}
+.intro-speaker{font-weight:900;font-size:17px;color:var(--accent-dark);}
+.intro-text{
+  min-height:88px;font-size:17px;line-height:1.5;white-space:pre-line;
+  background:var(--bg);border:2px dashed var(--line);border-radius:16px;padding:14px 16px;
+}
+.intro-caret{display:inline-block;width:9px;height:18px;background:var(--accent);vertical-align:-3px;animation:intro-blink .7s infinite;}
+@keyframes intro-blink{50%{opacity:0;}}
+.intro-actions{display:flex;justify-content:flex-end;min-height:46px;align-items:center;}
+
+/* ---- Окно ввода имени (и его захлопывание) ---- */
+.intro-input-box{display:flex;gap:10px;width:100%;}
+.intro-input-box input{
+  flex:1;font-family:inherit;font-size:17px;font-weight:700;color:var(--ink);
+  background:var(--bg);border:3px solid var(--ink);border-radius:14px;padding:11px 16px;
+}
+.intro-input-box input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(245,158,11,.3);}
+.intro-input-box.slam{animation:intro-slam-out .4s cubic-bezier(.5,0,.75,.4) forwards;}
+@keyframes intro-slam-out{
+  0%{transform:scale(1) rotate(0);opacity:1;}
+  35%{transform:scale(1.06) rotate(-2deg);opacity:1;}
+  100%{transform:scale(.15) rotate(-9deg) translateY(46px);opacity:0;}
+}
+
+/* ---- Варианты ответа ---- */
+.intro-choices{display:flex;gap:12px;}
+.intro-choices .btn{min-width:150px;}
+
+/* ============================================================
+   АНИМАЦИИ ВНУТРИ SVG-СЦЕН
+   ============================================================ */
+
+/* Дверь в кабинет: створка сжимается к петле, свет выливается */
+#in-door-panel{
+  transform-box:fill-box;transform-origin:0% 50%;
+  transition:transform .7s cubic-bezier(.22,.61,.36,1);
+}
+#in-door-panel.open{transform:scaleX(.14);}
+#in-door-light{transition:opacity .6s ease;}
+#in-door-light.on{opacity:.9;}
+
+/* Игрок входит из двери (офисная сцена): шаг с покачиванием.
+   Останавливается у стены перед постером — левее чертёжной карточки лекции,
+   чтобы во время лекции не прятаться за ней */
+#in-player{transform:translateX(-370px);}
+#in-player.entering{animation:intro-player-enter 1.5s cubic-bezier(.22,.61,.36,1) forwards;}
+@keyframes intro-player-enter{
+  0%{transform:translateX(-370px) translateY(0);}
+  20%{transform:translateX(-300px) translateY(-6px);}
+  40%{transform:translateX(-225px) translateY(0);}
+  60%{transform:translateX(-140px) translateY(-6px);}
+  80%{transform:translateX(-55px) translateY(0);}
+  100%{transform:translateX(0) translateY(0);}
+}
+
+/* Игрок в коридоре: идёт к выходу; .stopped — замирает на «СТОЙ!» */
+#in-walk-player.walking{animation:intro-walk-across 2.6s linear forwards;}
+@keyframes intro-walk-across{
+  0%{transform:translateX(0) translateY(0);}
+  12.5%{transform:translateX(37px) translateY(-5px);}
+  25%{transform:translateX(75px) translateY(0);}
+  37.5%{transform:translateX(112px) translateY(-5px);}
+  50%{transform:translateX(150px) translateY(0);}
+  62.5%{transform:translateX(187px) translateY(-5px);}
+  75%{transform:translateX(225px) translateY(0);}
+  87.5%{transform:translateX(262px) translateY(-5px);}
+  100%{transform:translateX(300px) translateY(0);}
+}
+#in-walk-player.stopped,
+#in-walk-player.stopped *{animation-play-state:paused !important;}
+
+/* Оборот фигуры (scaleX к центру своей коробки) */
+#in-walk-fig{
+  transform-box:fill-box;transform-origin:50% 50%;
+  transition:transform .3s cubic-bezier(.34,1.56,.64,1);
+}
+#in-walk-fig.turned{transform:scaleX(-1);}
+
+/* Чертёжная карточка лекции: выезжает справа */
+.intro-lecture{
+  opacity:0;transform:translateX(70px);pointer-events:none;
+  transition:opacity .4s ease,transform .45s cubic-bezier(.34,1.56,.64,1);
+}
+.intro-lecture.show{opacity:1;transform:translateX(0);}
+
+/* Дуга на схеме d2 мерцает (scale от центра самой вспышки) */
+#in-arc-star{
+  transform-box:fill-box;transform-origin:50% 50%;
+  animation:arc-flicker .5s ease-in-out infinite alternate;
+}
+@keyframes arc-flicker{
+  from{opacity:.75;transform:scale(.92);}
+  to{opacity:1;transform:scale(1.06);}
+}
+
+/* Пары над кружкой */
+#in-steam path{animation:steam-rise 2.4s ease-in-out infinite;}
+#in-steam path:last-child{animation-delay:1.2s;}
+@keyframes steam-rise{
+  0%{opacity:0;transform:translateY(6px);}
+  35%{opacity:.85;}
+  100%{opacity:0;transform:translateY(-10px);}
+}
+
+/* Секундная стрелка часов */
+#in-clock-second{
+  transform-box:view-box;transform-origin:392px 118px;
+  animation:clock-tick 60s steps(60) infinite;
+}
+@keyframes clock-tick{from{transform:rotate(0);}to{transform:rotate(360deg);}}
+
+/* Мухи над урной */
+.fly-a{animation:fly-orbit-a 3.2s ease-in-out infinite;}
+.fly-b{animation:fly-orbit-b 2.7s ease-in-out infinite;}
+.fly-c{animation:fly-orbit-c 3.8s ease-in-out infinite;}
+@keyframes fly-orbit-c{
+  0%,100%{transform:translate(0,0);}
+  20%{transform:translate(-18px,14px);}
+  45%{transform:translate(12px,22px);}
+  70%{transform:translate(22px,-8px);}
+  90%{transform:translate(-8px,-16px);}
+}
+
+/* Пыльные облачка из-под ног во время ходьбы */
+#in-walk-player .dust{opacity:0;transform-box:fill-box;transform-origin:50% 50%;}
+#in-walk-player.walking .dust{animation:intro-dust .7s ease-out infinite;}
+#in-walk-player.walking .d2{animation-delay:.23s;}
+#in-walk-player.walking .d3{animation-delay:.46s;}
+@keyframes intro-dust{
+  0%{opacity:.85;transform:translate(0,0) scale(.4);}
+  100%{opacity:0;transform:translate(-26px,-12px) scale(1.35);}
+}
+
+/* Указывающая рука Михалыча: короткие «тычки» в сторону бака */
+#in-point-arm{animation:point-jab 1.8s ease-in-out infinite;}
+@keyframes point-jab{
+  0%,100%{transform:translateX(0);}
+  45%{transform:translateX(-12px);}
+  60%{transform:translateX(-12px);}
+}
+@keyframes fly-orbit-a{
+  0%,100%{transform:translate(0,0);}
+  25%{transform:translate(26px,-14px);}
+  50%{transform:translate(-10px,-24px);}
+  75%{transform:translate(-24px,8px);}
+}
+@keyframes fly-orbit-b{
+  0%,100%{transform:translate(0,0);}
+  30%{transform:translate(-22px,12px);}
+  60%{transform:translate(14px,20px);}
+  85%{transform:translate(24px,-10px);}
+}
+
+/* Крупный план: лучи медленно крутятся, голова «выпруживается» */
+#in-rays{
+  transform-box:view-box;transform-origin:480px 270px;
+  animation:rays-spin 26s linear infinite;
+}
+@keyframes rays-spin{from{transform:rotate(0);}to{transform:rotate(360deg);}}
+#in-closeup-head{
+  transform-box:fill-box;transform-origin:50% 60%;
+  animation:head-pop .45s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes head-pop{
+  from{transform:scale(.72);}
+  to{transform:scale(1);}
+}
+#in-wink-spark{animation:spark-pop .5s cubic-bezier(.34,1.56,.64,1);}
+@keyframes spark-pop{
+  from{transform:scale(0) rotate(-40deg);opacity:0;}
+  to{transform:scale(1) rotate(0);opacity:1;}
+}
+
+/* ---- Уважение к prefers-reduced-motion: гасим циклические анимации ---- */
+@media (prefers-reduced-motion: reduce){
+  #in-rays,#in-steam path,#in-clock-second,.fly-a,.fly-b,.fly-c,#in-arc-star,#in-point-arm,#in-walk-player .dust{animation:none;}
+  #intro-stage-wrap.shake{animation:none;}
+  #in-walk-player.walking{animation-duration:.01s;}
+  #in-player.entering{animation-duration:.01s;}
+}
